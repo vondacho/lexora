@@ -94,14 +94,14 @@ jobs:
       - name: End-to-end scenarios
         run: npm run e2e
 
-      - name: Keep the reports and the screenshots of failures
+      - name: Keep the reports (Serenity BDD, Cucumber) and the screenshots of failures
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: e2e-reports
           path: |
+            lexora-frontend/target/site/serenity/
             lexora-frontend/target/cucumber/
-            lexora-frontend/target/serenity/
           if-no-files-found: ignore
 
   image:

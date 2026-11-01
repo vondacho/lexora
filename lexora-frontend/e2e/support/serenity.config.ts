@@ -1,7 +1,8 @@
 import { After, AfterAll, Before, BeforeAll, setDefaultTimeout } from '@cucumber/cucumber';
 import { ArtifactArchiver, configure } from '@serenity-js/core';
 import { ConsoleReporter } from '@serenity-js/console-reporter';
-import { Photographer, TakePhotosOfFailures } from '@serenity-js/web';
+import { SerenityBDDReporter } from '@serenity-js/serenity-bdd';
+import { Photographer, TakePhotosOfFailures, TakePhotosOfInteractions } from '@serenity-js/web';
 import { Office } from './actors';
 import { startApplication, stopApplication } from './application';
 import { browserErrors, closeBrowser, closeScene, launchBrowser, openScene } from './browser';
@@ -12,9 +13,11 @@ configure({
   actors: new Office(),
   crew: [
     ConsoleReporter.fromJSON({ theme: 'auto' }),
-    // screenshots of failures under target/serenity
-    ArtifactArchiver.storingArtifactsAt('target', 'serenity'),
-    Photographer.whoWill(TakePhotosOfFailures),
+    // the results of the run, turned into the Serenity BDD report by `npm run e2e:report` (run by `npm run e2e`)
+    SerenityBDDReporter.fromJSON({ specDirectory: 'e2e/features' }),
+    ArtifactArchiver.storingArtifactsAt('target', 'site', 'serenity'),
+    // screenshots in the report: of failures, or of every interaction with E2E_PHOTOS=all (slower)
+    Photographer.whoWill(process.env['E2E_PHOTOS'] === 'all' ? TakePhotosOfInteractions : TakePhotosOfFailures),
   ],
 });
 

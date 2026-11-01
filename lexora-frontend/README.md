@@ -80,8 +80,14 @@ Layout, from the most business-like to the most technical:
 To add a scenario, write it in a feature, run `npm run e2e`: Cucumber prints the missing steps. Implement them with
 existing tasks, or add a task to `screenplay/tasks` built from `ui` elements.
 
-Reports: the console during the run, `target/cucumber/frontend.html` afterwards, and screenshots of failures in
-`target/serenity`. The tests use the Chrome installed on the machine (`E2E_CHANNEL=chromium` after
+Reports: the console during the run, then two HTML reports in `target/`:
+
+- `site/serenity/index.html`, the Serenity BDD report (living documentation): results by feature, each scenario with
+  Dana's tasks and interactions, durations, and screenshots of failures (of every step with `E2E_PHOTOS=all`).
+  `npm run e2e` writes it after the run, passed or failed, with the Serenity BDD command line (a Java jar downloaded
+  once from Maven Central into `node_modules/@serenity-js/serenity-bdd/cache`). `npm run e2e:report` rewrites it
+  from the results of the last run.
+- `cucumber/frontend.html`, Cucumber's own one-page report. The tests use the Chrome installed on the machine (`E2E_CHANNEL=chromium` after
 `npx playwright install chromium` for Playwright's own; `E2E_HEADED=1` to watch). `E2E_JAR` tests another jar,
 `E2E_PORT` changes the port, and `E2E_BASE_URL` tests an application already running. The scenarios create and change
 data, so never point them at a database that matters. They are not part of `mvn verify`: they need a browser.

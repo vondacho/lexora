@@ -11,8 +11,9 @@
     "watch": "ng build --watch --configuration development",
     "pretest": "npm run generate:api",
     "test": "ng test --watch=false",
-    "e2e": "NODE_OPTIONS='--import tsx' cucumber-js",
-    "e2e:check": "tsc -p tsconfig.e2e.json"
+    "e2e": "rm -rf target/site/serenity; sh -c 'NODE_OPTIONS=\"--import tsx\" cucumber-js \"$@\"; status=$?; npm run -s e2e:report; exit $status' e2e",
+    "e2e:check": "tsc -p tsconfig.e2e.json",
+    "e2e:report": "serenity-bdd update && serenity-bdd run --features e2e/features --source target/site/serenity --destination target/site/serenity"
   },
   "private": true,
   "packageManager": "npm@11.12.1",
@@ -42,6 +43,7 @@
     "@serenity-js/cucumber": "3.49.0",
     "@serenity-js/playwright": "3.49.0",
     "@serenity-js/rest": "3.49.0",
+    "@serenity-js/serenity-bdd": "3.49.0",
     "@serenity-js/web": "3.49.0",
     "jsdom": "^30.0.0",
     "playwright": "1.64.1",
