@@ -74,6 +74,9 @@ network access to nodejs.org and the npm registry are needed for the first build
 The tests run on an in-memory H2 database created from an H2 copy of the legacy schema; Hibernate validates every
 entity against it.
 
+End-to-end tests drive the built jar in Chrome: `cd lexora-frontend && npm run e2e` after `mvn package -DskipTests`
+(see [the front end's README](lexora-frontend/README.md#end-to-end-tests)).
+
 ## Run locally (H2)
 
 No MySQL needed: the `h2` profile runs on a file H2 database that Liquibase creates with the production changelog,

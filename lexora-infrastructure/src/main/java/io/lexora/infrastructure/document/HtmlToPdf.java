@@ -16,6 +16,10 @@ import java.io.UncheckedIOException;
 @Component
 class HtmlToPdf {
 
+    static {
+        PdfLogging.install();
+    }
+
     private final DocumentProperties properties;
     private final BrandingProperties branding;
 
