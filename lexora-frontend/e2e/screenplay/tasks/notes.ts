@@ -1,0 +1,12 @@
+/** What a scenario learns along the way and checks later. */
+export interface OfficeNotes {
+  folderName: string;
+  folderPath: string;
+  sessionAmount: string;
+  invoiceAmount: string;
+  invoiceReference: string;
+  requestReference: string;
+  sessionToken: string;
+  apiToken: string;
+  pdf: { status: number; contentType: string; start: string };
+}

@@ -40,7 +40,7 @@ npm install
 npm start          # http://localhost:4200, log in as demo / demo
 npm test           # unit tests (Vitest)
 npm run build      # production build in dist/lexora-frontend
-npm run e2e        # end-to-end tests (Playwright) on the built jar, see below
+npm run e2e        # end-to-end scenarios (Cucumber + Serenity/JS + Playwright) on the built jar, see below
 ```
 
 `ng serve` forwards `/api` to `http://localhost:8080` (`proxy.conf.json`), so the browser sees one origin. When the
@@ -52,22 +52,39 @@ with `index.html` for every screen path such as `/dossiers/2` (`FrontendConfigur
 
 ## End-to-end tests
 
-`e2e/*.e2e.ts` drive the whole application in Chrome with Playwright: logging in and out, opening a folder, recording a
-session, issuing, printing and paying an invoice, correcting and settling one, paid documents, payment slips, every
-screen of the menu, the header search and the language toggle. Any error in the browser console fails a test.
+Executable specifications in Gherkin (`e2e/features/*.feature`), run by Cucumber.js and written with the Screenplay
+pattern of [Serenity/JS](https://serenity-js.org) driving Chrome through Playwright. They cover logging in and out,
+a folder from opening to the paid invoice (with its PDF), corrections, payment slips and paid requests, every screen of
+the menu, the header search and the language toggle. Any error in the browser console fails a scenario.
 
 ```bash
 mvn package -DskipTests    # at the root: the jar under test (stop an application running from it first)
 cd lexora-frontend
 npm run e2e                # starts the jar on port 8081 with a fresh in-memory H2 database and the demo data
-npm run e2e:check          # type checks the tests
-npx playwright show-report # after a failure in CI mode: traces and screenshots are in test-results/
+npm run e2e -- e2e/features/login.feature           # one feature
+npm run e2e -- --name "wrong password"              # scenarios by name
+npm run e2e:check          # type checks the steps and the Screenplay layer
 ```
 
-They use the Chrome installed on the machine (`E2E_CHANNEL=chromium` after `npx playwright install chromium` to use
-Playwright's own). `E2E_JAR` tests another jar, `E2E_PORT` changes the port, and `E2E_BASE_URL` tests an application
-already running (`ng serve` with a backend behind it, for instance). The tests create and change data, so never point
-them at a database that matters. They are not part of `mvn verify`: they need a browser.
+Layout, from the most business-like to the most technical:
+
+| Folder | Holds |
+|---|---|
+| `e2e/features` | The scenarios, in English, with « Dana », the office assistant, logged in as `demo` |
+| `e2e/steps` | Cucumber step definitions: each step hands Dana tasks and checks answers to questions |
+| `e2e/screenplay/tasks` | What Dana does, in the office's words: `OpenANewFolder`, `RecordASession`, `IssueTheInvoice`, `RecordACashPayment`…; `api.ts` prepares data through the API |
+| `e2e/screenplay/questions` | What Dana checks beyond the page text: amounts, the stored session, the current path |
+| `e2e/screenplay/ui` | Where things are on each screen (`PageElement`s by role, label or id) |
+| `e2e/support` | The application and Chrome for the run, a fresh browser context per scenario, the actors and Serenity/JS |
+
+To add a scenario, write it in a feature, run `npm run e2e`: Cucumber prints the missing steps. Implement them with
+existing tasks, or add a task to `screenplay/tasks` built from `ui` elements.
+
+Reports: the console during the run, `target/cucumber/frontend.html` afterwards, and screenshots of failures in
+`target/serenity`. The tests use the Chrome installed on the machine (`E2E_CHANNEL=chromium` after
+`npx playwright install chromium` for Playwright's own; `E2E_HEADED=1` to watch). `E2E_JAR` tests another jar,
+`E2E_PORT` changes the port, and `E2E_BASE_URL` tests an application already running. The scenarios create and change
+data, so never point them at a database that matters. They are not part of `mvn verify`: they need a browser.
 
 ## API client
 

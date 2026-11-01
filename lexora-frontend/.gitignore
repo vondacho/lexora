@@ -5,5 +5,4 @@
 # generated from the OpenAPI contract by `npm run generate:api`
 /src/app/api/generated
 # end-to-end runs (npm run e2e)
-/test-results
-/playwright-report
+/target

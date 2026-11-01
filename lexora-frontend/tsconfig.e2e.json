@@ -1,10 +1,12 @@
-/* Type checking of the end-to-end tests and their configuration: npm run e2e:check. Playwright compiles them itself. */
+/* Type checking of the end-to-end scenarios' steps and Screenplay layer: npm run e2e:check. tsx runs them unchecked. */
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
     "strict": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "types": ["node"]
   },
-  "include": ["e2e/**/*.ts", "playwright.config.ts"]
+  "include": ["e2e/**/*.ts"]
 }
