@@ -55,6 +55,11 @@ export class FolderStore {
 
   load(folderId: number): void {
     this.folderId = folderId;
+    if (!Number.isInteger(folderId) || folderId <= 0) {
+      // /dossiers/abc: no folder can have this number
+      this.state.set({ state: 'missing' });
+      return;
+    }
     this.state.set({ state: 'loading' });
     void this.reload();
   }

@@ -1,0 +1,23 @@
+# Fills two gaps of the legacy data that the application cannot read, found on the production data of July 2023.
+# Both are one-way corrections: the values they replace were missing, so there is nothing to roll back to.
+databaseChangeLog:
+  - changeSet:
+      id: 0008-folders-without-type
+      author: lexora
+      comment: >-
+        25 folders opened from 2012 to 2018 have type 0 (none), though the legacy forms require one; they hold
+        invoices and no books, so they are invoicing folders. The legacy tax summary left their advances out.
+      changes:
+        - sql:
+            sql: UPDATE invo_folders SET fold_type = 1 WHERE fold_type IS NULL OR fold_type NOT IN (1, 2)
+  - changeSet:
+      id: 0008-sessions-without-date
+      author: lexora
+      comment: A session without date (1 case) takes the date of its invoice, or else the opening date of its folder.
+      changes:
+        - sql:
+            sql: >-
+              UPDATE invo_honoraries SET hono_date = COALESCE(
+                (SELECT i.invo_date FROM invo_invoices i WHERE i.invo_id = invo_honoraries.hono_invo_id),
+                (SELECT f.fold_date FROM invo_folders f WHERE f.fold_id = invo_honoraries.hono_folder_id))
+              WHERE hono_date IS NULL

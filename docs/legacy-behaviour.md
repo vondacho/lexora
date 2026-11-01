@@ -46,6 +46,45 @@ the PHP defects found while reading the code, and the questions left open.
 - `action_pay_advance.php` uses an undefined `$f_iban`.
 - All SQL is built by string concatenation (SQL injection), and passwords are unsalted MD5.
 
+## Checked against the production data
+
+On 2026-11-01 Lexora ran on a copy of the production database of 2023-07-23 (MySQL 5.7),
+next to the PHP application on another copy of the
+same dump. Liquibase recognised the legacy schema and applied every change.
+
+| Compared | Result |
+|---|---|
+| Debtors: folders to invoice, open invoices | Identical, invoice by invoice: amount, paid, remaining, due date, reminders |
+| Debtors: advance requests | Identical one by one (amount, paid, remaining, due date). The PHP total "ouvert" also adds the remainders of settled requests (written-off amounts, overpayments) |
+| Paid invoices | Identical, same order |
+| Tax summary (incomes, VAT due) | Identical every year from 2019 and every month of 2023. Before 2019, two known causes, below |
+| Monthly overview | Invoice payments, advances and expenses identical every month except the orphan payments below; the PHP incomes and balance lose July (`month_summary_add`) |
+| User statistics | Equal to the database sums (the PHP page fails under PHP 8 and was wrong before) |
+| Every folder's screens and customer statements, a sample of PDFs | No error, apart from the gaps below |
+
+Differences in the old incomes, explained to the centime:
+
+- **Orphan invoice payments**: 66 payments from 1999 to 2014 (4 of them of 0.00) whose invoice no longer exists (the legacy deletion
+  of an invoice kept its payments). PHP counts them in the incomes; Lexora reads payments through their invoice and
+  leaves them out.
+- **Folders without type**: their advances (2013–2018) were left out of the PHP tax summary but counted in its monthly
+  overview. Lexora counts them in both (change 0008, below).
+
+Data that Lexora could not read, corrected by Liquibase change 0008:
+
+- 25 folders of type 0 (none): the debtors overview failed. They hold invoices and no books: set to invoicing.
+- 1 session without date: its folder's sessions failed to load. It takes the date of its invoice.
+
+Data to correct by hand (Lexora shows it as PHP did):
+
+- 9 office payments with a mistyped year in one of their two dates (2103, 3017, 0213…); the overview shows the
+  years 2103 and 3017.
+- 53 documents (22 invoices, 31 requests; 10 still open) dated before the mandate of every client of their folder
+  ("actif depuis" later than the document): they cannot be printed nor reminded, as in PHP, until the mandate dates
+  are corrected.
+
+Hibernate 7 warns that MySQL 5.7 is no longer supported; production should move to MySQL 8.
+
 ## Open questions
 
 None.
