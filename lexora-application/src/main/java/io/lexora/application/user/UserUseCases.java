@@ -18,6 +18,8 @@ import java.util.List;
 @Transactional
 public class UserUseCases {
 
+    private static final Grant USER_ADMINISTRATION = Grant.of(GrantCatalog.ADMIN, "users");
+
     private final UserRepository users;
     private final GrantRepository grants;
     private final PasswordHasher passwordHasher;
@@ -50,7 +52,11 @@ public class UserUseCases {
         return new UserAccount(users.save(user), grants.findByUser(username));
     }
 
-    public void deleteUser(Username username) {
+    /** @param acting the user asking: they may not delete themselves */
+    public void deleteUser(Username acting, Username username) {
+        if (same(acting, username)) {
+            throw ownAccess(username, "delete their own account");
+        }
         load(username);
         grants.removeAll(username);
         users.delete(username);
@@ -80,7 +86,11 @@ public class UserUseCases {
         return getUser(username);
     }
 
-    public UserAccount revoke(Username username, Grant grant) {
+    /** @param acting the user asking: they may not remove their own user administration */
+    public UserAccount revoke(Username acting, Username username, Grant grant) {
+        if (same(acting, username) && grant.equals(USER_ADMINISTRATION)) {
+            throw ownAccess(username, "remove their own user administration");
+        }
         load(username);
         grants.remove(username, grant);
         return getUser(username);
@@ -93,10 +103,25 @@ public class UserUseCases {
         return getUser(username);
     }
 
-    public UserAccount revokeAll(Username username) {
+    /** @param acting the user asking: they may not remove their own user administration */
+    public UserAccount revokeAll(Username acting, Username username) {
+        if (same(acting, username)) {
+            throw ownAccess(username, "remove their own user administration");
+        }
         load(username);
         grants.removeAll(username);
         return getUser(username);
+    }
+
+    /** User names are compared as MySQL does, without case. */
+    private static boolean same(Username a, Username b) {
+        return a.value().equalsIgnoreCase(b.value());
+    }
+
+    /** Keeps at least the administrator who is acting: nobody locks themselves out of the user administration. */
+    private static DomainException ownAccess(Username username, String what) {
+        return new DomainException(ErrorCode.OWN_ACCESS, "An administrator may not " + what)
+                .with("username", username.value());
     }
 
     private User load(Username username) {

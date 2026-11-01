@@ -1,0 +1,148 @@
+<h1>{{ tx().shell.nav.users }}</h1>
+<p class="muted sub">{{ tx().users.sub }}</p>
+
+@if (!allowed) {
+  <p class="card muted">{{ tx().common.noRights }}</p>
+} @else {
+  @switch (state()) {
+    @case ('loading') {
+      <p class="muted">{{ tx().common.loading }}</p>
+    }
+    @case ('error') {
+      <p class="problem">{{ tx().users.loadFailed }}</p>
+    }
+    @case ('ready') {
+      <div class="layout">
+        <section class="card list" aria-labelledby="users-title">
+          <div class="list-head">
+            <h2 id="users-title">{{ tx().users.list }}</h2>
+            <button type="button" class="btn btn-small" (click)="startCreate()" [attr.aria-pressed]="creating()">+ {{ tx().users.create }}</button>
+          </div>
+          <ul>
+            @for (u of users(); track u.username) {
+              <li>
+                <button type="button" class="user" [class.on]="isSelected(u)" [attr.aria-current]="isSelected(u) ? 'true' : null" (click)="pick(u)">
+                  <span class="avatar" aria-hidden="true">{{ u.shortcut }}</span>
+                  <span class="who">
+                    <span class="name">{{ displayName(u) }}</span>
+                    <span class="login mono">{{ u.username }}@if (u.username === me()) { · {{ tx().users.you }}}</span>
+                  </span>
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+
+        <div class="detail">
+          @if (message(); as m) {
+            <p class="notice" [class.ok]="m.ok" [class.problem]="!m.ok" [attr.role]="m.ok ? 'status' : 'alert'">{{ m.text }}</p>
+          }
+
+          @if (creating()) {
+            <form class="card part" (ngSubmit)="create()" aria-labelledby="new-title">
+              <h2 id="new-title">{{ tx().users.create }}</h2>
+              <div class="fields">
+                <div class="field">
+                  <label for="new-username">{{ tx().users.fields.username }}</label>
+                  <input id="new-username" name="username" class="input" maxlength="16" required autocomplete="off" [(ngModel)]="draft.username" aria-describedby="new-username-hint" />
+                  <span id="new-username-hint" class="hint">{{ tx().users.fields.usernameHint }}</span>
+                </div>
+                <div class="field">
+                  <label for="new-password">{{ tx().users.fields.password }}</label>
+                  <input id="new-password" name="password" type="password" class="input" required autocomplete="new-password" [(ngModel)]="draft.password" />
+                </div>
+                <div class="field">
+                  <label for="new-first">{{ tx().users.fields.firstName }}</label>
+                  <input id="new-first" name="firstName" class="input" maxlength="20" [(ngModel)]="draft.firstName" />
+                </div>
+                <div class="field">
+                  <label for="new-last">{{ tx().users.fields.lastName }}</label>
+                  <input id="new-last" name="lastName" class="input" maxlength="30" [(ngModel)]="draft.lastName" />
+                </div>
+                <div class="field">
+                  <label for="new-shortcut">{{ tx().users.fields.shortcut }}</label>
+                  <input id="new-shortcut" name="shortcut" class="input" maxlength="3" required [(ngModel)]="draft.shortcut" aria-describedby="new-shortcut-hint" />
+                  <span id="new-shortcut-hint" class="hint">{{ tx().users.fields.shortcutHint }}</span>
+                </div>
+              </div>
+              <div class="actions">
+                <button type="submit" class="btn btn-primary" [disabled]="busy() || !draft.username.trim() || !draft.password || !draft.shortcut.trim()">
+                  {{ busy() ? tx().common.saving : tx().users.create }}
+                </button>
+                <button type="button" class="btn" (click)="creating.set(false)">{{ tx().common.cancel }}</button>
+              </div>
+            </form>
+          } @else if (detail(); as user) {
+            <form class="card part" (ngSubmit)="saveProfile()" aria-labelledby="profile-title">
+              <h2 id="profile-title">{{ displayName(user) }} <span class="muted mono small">{{ user.username }}</span></h2>
+              <div class="fields">
+                <div class="field">
+                  <label for="first">{{ tx().users.fields.firstName }}</label>
+                  <input id="first" name="firstName" class="input" maxlength="20" [(ngModel)]="profile.firstName" />
+                </div>
+                <div class="field">
+                  <label for="last">{{ tx().users.fields.lastName }}</label>
+                  <input id="last" name="lastName" class="input" maxlength="30" [(ngModel)]="profile.lastName" />
+                </div>
+                <div class="field">
+                  <label for="shortcut">{{ tx().users.fields.shortcut }}</label>
+                  <input id="shortcut" name="shortcut" class="input" maxlength="3" [(ngModel)]="profile.shortcut" />
+                </div>
+                <div class="field">
+                  <label for="password">{{ tx().users.fields.newPassword }}</label>
+                  <input id="password" name="password" type="password" class="input" autocomplete="new-password" [(ngModel)]="profile.password" [placeholder]="tx().users.fields.newPasswordHint" />
+                </div>
+              </div>
+              <div class="actions">
+                <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ busy() ? tx().common.saving : tx().common.save }}</button>
+              </div>
+            </form>
+
+            <section class="card part" aria-labelledby="grants-title">
+              <div class="list-head">
+                <h2 id="grants-title">{{ tx().users.grants }} <span class="muted small">{{ user.grants?.length ? tx().users.grantCount(user.grants!.length) : tx().users.noGrant }}</span></h2>
+                <div class="actions">
+                  <button type="button" class="btn btn-small" [disabled]="busy()" (click)="all(true)">{{ tx().users.grantAll }}</button>
+                  <button type="button" class="btn btn-small" [disabled]="busy() || isMe()" (click)="all(false)" [title]="isMe() ? tx().users.ownAdmin : ''">{{ tx().users.revokeAll }}</button>
+                </div>
+              </div>
+              <p class="muted note">{{ tx().users.grantsHelp }}</p>
+              <div class="groups">
+                @for (group of groups(); track group.key) {
+                  <fieldset class="group" [disabled]="busy()">
+                    <legend>{{ tx().users.groups[group.key] }} <span class="muted small">{{ group.granted }}/{{ group.rows.length }}</span></legend>
+                    @for (row of group.rows; track row.key) {
+                      <label class="check" [class.locked]="locked(row.key)" [title]="locked(row.key) ? tx().users.ownAdmin : row.key">
+                        <input type="checkbox" [checked]="row.granted" [disabled]="locked(row.key)" (change)="toggle(row.key, $any($event.target).checked)" />
+                        <span>{{ tx().users.grantNames[row.key] ?? row.key }}</span>
+                      </label>
+                    }
+                  </fieldset>
+                }
+              </div>
+            </section>
+
+            <section class="card part danger" aria-labelledby="delete-title">
+              <h2 id="delete-title">{{ tx().users.deleteUser }}</h2>
+              @if (isMe()) {
+                <p class="muted note">{{ tx().users.ownDelete }}</p>
+              } @else {
+                <p class="muted note">{{ tx().users.deleteWarning(displayName(user)) }}</p>
+                <div class="actions">
+                  @if (confirmDelete()) {
+                    <button type="button" class="btn btn-warn" [disabled]="busy()" (click)="remove()">{{ tx().common.confirmDelete }}</button>
+                    <button type="button" class="btn" (click)="confirmDelete.set(false)">{{ tx().common.cancel }}</button>
+                  } @else {
+                    <button type="button" class="btn" (click)="confirmDelete.set(true)">{{ tx().common.delete }}</button>
+                  }
+                </div>
+              }
+            </section>
+          } @else {
+            <p class="card muted">{{ tx().users.pick }}</p>
+          }
+        </div>
+      </div>
+    }
+  }
+}

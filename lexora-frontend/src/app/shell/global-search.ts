@@ -126,7 +126,10 @@ export class GlobalSearch {
 
   private readonly screens = computed<Hit[]>(() => {
     const t = this.tx();
-    const screens = NAV_ITEMS.map((item) => ({ path: item.path, label: t.shell.nav[item.key] }));
+    const screens = NAV_ITEMS.filter((item) => !item.grant || this.auth.hasGrant(item.grant)).map((item) => ({
+      path: item.path,
+      label: t.shell.nav[item.key],
+    }));
     return matchScreens(this.parsed().text, screens).map((s) => ({
       id: 'screen' + s.path.replace(/\W/g, '-'),
       group: 'screens' as const,

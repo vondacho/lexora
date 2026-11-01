@@ -24,7 +24,10 @@ export class Shell {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
-  protected readonly items = NAV_ITEMS;
+  protected readonly items = computed(() => {
+    this.auth.user();
+    return NAV_ITEMS.filter((item) => !item.grant || this.auth.hasGrant(item.grant));
+  });
   protected readonly t = texts;
   protected readonly user = this.auth.user;
   protected readonly initials = computed(() => {

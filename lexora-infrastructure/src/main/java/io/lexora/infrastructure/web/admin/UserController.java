@@ -31,8 +31,7 @@ class UserController implements UsersApi {
     @Override
     @PreAuthorize(Permissions.AUTHENTICATED)
     public UserDto getCurrentUser() {
-        String username = SecurityContextHolder.getContext().getAuthentication().getName();
-        return toDto(users.getUser(Username.of(username)));
+        return toDto(users.getUser(acting()));
     }
 
     @Override
@@ -64,7 +63,7 @@ class UserController implements UsersApi {
     @Override
     @PreAuthorize(Permissions.ADMIN_USERS)
     public void deleteUser(String username) {
-        users.deleteUser(Username.of(username));
+        users.deleteUser(acting(), Username.of(username));
     }
 
     @Override
@@ -82,7 +81,7 @@ class UserController implements UsersApi {
     @Override
     @PreAuthorize(Permissions.ADMIN_USERS)
     public UserDto revokeAll(String username) {
-        return toDto(users.revokeAll(Username.of(username)));
+        return toDto(users.revokeAll(acting(), Username.of(username)));
     }
 
     @Override
@@ -94,7 +93,11 @@ class UserController implements UsersApi {
     @Override
     @PreAuthorize(Permissions.ADMIN_USERS)
     public UserDto revoke(String username, String module, String page) {
-        return toDto(users.revoke(Username.of(username), Grant.of(module, page)));
+        return toDto(users.revoke(acting(), Username.of(username), Grant.of(module, page)));
+    }
+
+    private static Username acting() {
+        return Username.of(SecurityContextHolder.getContext().getAuthentication().getName());
     }
 
     private static UserSummaryDto toSummary(User u) {

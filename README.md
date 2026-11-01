@@ -179,8 +179,8 @@ lexora:
 ```
 
 The images are served at `/api/branding/logo` and `/api/branding/favicon` with a version in their URL that changes with
-the file, so browsers keep them a day without showing an old logo after a change. The H2 demo profile sets only the
-taglines; start it with e.g. `LEXORA_BRANDING_OFFICE_NAME="Étude Exemple" LEXORA_BRANDING_ACCENT_COLOR="#7a1f5c"` to
+the file, so browsers keep them a day without showing an old logo after a change. The tagline is set in `application.yml`;
+start the H2 demo with e.g. `LEXORA_BRANDING_OFFICE_NAME="Étude Exemple" LEXORA_BRANDING_ACCENT_COLOR="#7a1f5c"` to
 see a brand.
 
 ## Before production

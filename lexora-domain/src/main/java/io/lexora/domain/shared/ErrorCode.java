@@ -99,5 +99,7 @@ public enum ErrorCode {
     /** {username}: a user of that name exists. */
     USER_EXISTS,
     /** {grant}: the grant is not known. */
-    UNKNOWN_GRANT
+    UNKNOWN_GRANT,
+    /** {username}: administrators may not delete their own account nor remove their own user administration. */
+    OWN_ACCESS
 }

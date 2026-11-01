@@ -1,0 +1,35 @@
+.sub { margin: 4px 0 20px; }
+.layout { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.list { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.list ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.list-head h2, .part h2 { margin: 0; font-size: 17px; }
+.list .list-head { padding: 4px; }
+.user { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 8px; border: 0; border-radius: var(--radius); background: none; color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+.user:hover { background: var(--ground); }
+.user.on { background: var(--tint); }
+.user.on .name { color: var(--accent-dark); font-weight: 600; }
+.avatar { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--tint); color: var(--accent); font-size: 12px; font-weight: 600; }
+.who { display: flex; flex-direction: column; min-width: 0; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.login { color: var(--muted); font-size: 12px; }
+.detail { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.part { display: flex; flex-direction: column; gap: 12px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.hint { color: var(--muted); font-size: 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.note { margin: 0; font-size: 13px; }
+.small { font-size: 12px; font-weight: 400; }
+.notice { margin: 0; padding: 10px 14px; border-radius: var(--radius); }
+.notice.ok { background: var(--ok-tint); color: var(--ok); }
+.groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.group { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+.group legend { padding: 0 4px; font-weight: 600; font-size: 14px; }
+.check { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; font-size: 14px; cursor: pointer; }
+.check input { margin-top: 3px; flex: none; width: 16px; height: 16px; accent-color: var(--accent); }
+.check.locked { color: var(--muted); cursor: not-allowed; }
+.danger { border-color: #f1d5bc; }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+}

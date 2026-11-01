@@ -1,0 +1,103 @@
+<h1>{{ tx().shell.nav.settings }}</h1>
+<p class="muted sub">{{ tx().settings.sub }}</p>
+
+@switch (state()) {
+  @case ('loading') {
+    <p class="muted">{{ tx().common.loading }}</p>
+  }
+  @case ('error') {
+    <p class="problem">{{ tx().settings.loadFailed }}</p>
+  }
+  @case ('ready') {
+    <div class="grid">
+      <form class="card part" (ngSubmit)="saveInvoicing()" aria-labelledby="invoicing-title">
+        <h2 id="invoicing-title">{{ tx().settings.invoicing.title }}</h2>
+        <fieldset [disabled]="!can.invoicing || busy() === 'invoicing'">
+          <div class="fields">
+            <div class="field">
+              <label for="meeting-rate">{{ tx().settings.invoicing.meetingRate }}</label>
+              <div class="unit"><input id="meeting-rate" name="meetingHourlyRate" class="input" type="number" min="0" step="0.05" required [(ngModel)]="invoicing.meetingHourlyRate" /><span>{{ tx().settings.invoicing.perHour }}</span></div>
+            </div>
+            <div class="field">
+              <label for="standard-rate">{{ tx().settings.invoicing.standardRate }}</label>
+              <div class="unit"><input id="standard-rate" name="standardHourlyRate" class="input" type="number" min="0" step="0.05" required [(ngModel)]="invoicing.standardHourlyRate" /><span>{{ tx().settings.invoicing.perHour }}</span></div>
+            </div>
+            <div class="field">
+              <label for="invoice-delay">{{ tx().settings.invoicing.invoiceDelay }}</label>
+              <div class="unit"><input id="invoice-delay" name="invoiceDelayDays" class="input" type="number" min="0" max="127" step="1" [(ngModel)]="invoicing.invoiceDelayDays" /><span>{{ tx().settings.invoicing.days }}</span></div>
+            </div>
+            <div class="field">
+              <label for="request-delay">{{ tx().settings.invoicing.requestDelay }}</label>
+              <div class="unit"><input id="request-delay" name="requestDelayDays" class="input" type="number" min="0" max="127" step="1" [(ngModel)]="invoicing.requestDelayDays" /><span>{{ tx().settings.invoicing.days }}</span></div>
+            </div>
+            <div class="field">
+              <label for="vat-number">{{ tx().settings.invoicing.vatNumber }}</label>
+              <input id="vat-number" name="vatNumber" class="input" maxlength="10" [(ngModel)]="invoicing.vatNumber" aria-describedby="vat-number-hint" />
+              <span id="vat-number-hint" class="hint">{{ tx().settings.invoicing.vatNumberHint }}</span>
+            </div>
+            <div class="field">
+              <label for="vat-rate">{{ tx().settings.invoicing.vatRate }}</label>
+              <div class="unit"><input id="vat-rate" name="vatRatePercent" class="input" type="number" min="0" max="100" step="0.1" required [(ngModel)]="invoicing.vatRatePercent" /><span>%</span></div>
+            </div>
+          </div>
+        </fieldset>
+        @if (message()?.part === 'invoicing') {
+          <p [class.ok]="message()!.ok" [class.problem]="!message()!.ok" role="status">{{ message()!.text }}</p>
+        }
+        @if (can.invoicing) {
+          <div class="actions">
+            <button type="submit" class="btn btn-primary" [disabled]="busy() === 'invoicing'">
+              {{ busy() === 'invoicing' ? tx().common.saving : tx().common.save }}
+            </button>
+          </div>
+        } @else {
+          <p class="muted note">{{ tx().settings.readOnly }}</p>
+        }
+      </form>
+
+      <section class="card part" aria-labelledby="booking-title">
+        <h2 id="booking-title">{{ tx().settings.booking.title }}</h2>
+        <p class="rate mono">{{ tx().settings.booking.rate(netVatRate()?.toString() ?? '–') }}</p>
+        <p class="muted note">{{ tx().settings.booking.where }}</p>
+        @if (can.vat) {
+          <a class="btn" routerLink="/tva">{{ tx().settings.booking.open }}</a>
+        }
+      </section>
+
+      @for (kind of kinds; track kind) {
+        <section class="card part" [attr.aria-labelledby]="kind + '-title'">
+          <h2 [id]="kind + '-title'">{{ tx().settings[kind].title }}</h2>
+          <p class="muted note">{{ tx().settings[kind].help }}</p>
+          @if (lists()[kind].length === 0) {
+            <p class="muted">{{ tx().settings[kind].none }}</p>
+          } @else {
+            <ul class="entries">
+              @for (entry of lists()[kind]; track entry.id) {
+                <li>
+                  <span>{{ entry.text }}</span>
+                  @if (canEdit()[kind]) {
+                    <button type="button" class="remove" [disabled]="busy() === kind" (click)="remove(kind, entry)" [attr.aria-label]="tx().settings[kind].remove(entry.text)" [title]="tx().settings[kind].remove(entry.text)">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+                    </button>
+                  }
+                </li>
+              }
+            </ul>
+          }
+          @if (message()?.part === kind) {
+            <p class="problem" role="alert">{{ message()!.text }}</p>
+          }
+          @if (canEdit()[kind]) {
+            <form class="add" (ngSubmit)="add(kind)">
+              <label class="visually-hidden" [for]="kind + '-new'">{{ tx().settings[kind].add }}</label>
+              <input [id]="kind + '-new'" [name]="kind + '-new'" class="input" maxlength="80" [placeholder]="tx().settings[kind].placeholder" [(ngModel)]="drafts[kind]" />
+              <button type="submit" class="btn" [disabled]="busy() === kind || !drafts[kind].trim()">{{ tx().settings.add }}</button>
+            </form>
+          } @else {
+            <p class="muted note">{{ tx().settings.readOnly }}</p>
+          }
+        </section>
+      }
+    </div>
+  }
+}

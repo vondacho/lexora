@@ -10,6 +10,8 @@ import { folderEn } from '../features/folder/folder.i18n';
 import { homeEn } from '../features/home/home.i18n';
 import { shellEn } from '../shell/shell.i18n';
 import { loginEn } from '../features/login/login.i18n';
+import { settingsEn } from '../features/settings/settings.i18n';
+import { usersEn } from '../features/users/users.i18n';
 import type { Messages } from './messages.fr';
 
 /** English texts: typed on the French ones, a missing text does not compile. */
@@ -26,4 +28,6 @@ export const en: Messages = {
   vat: vatEn,
   summaries: summariesEn,
   templates: templatesEn,
+  settings: settingsEn,
+  users: usersEn,
 };

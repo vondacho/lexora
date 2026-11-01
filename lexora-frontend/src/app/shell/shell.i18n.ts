@@ -35,6 +35,8 @@ export const shellFr = {
     vat: 'Décompte TVA',
     summaries: 'Synthèses',
     templates: 'Modèles de lettres',
+    settings: 'Paramètres',
+    users: 'Utilisateurs',
     login: 'Connexion',
   },
 };
@@ -74,6 +76,8 @@ export const shellEn: typeof shellFr = {
     vat: 'VAT return',
     summaries: 'Summaries',
     templates: 'Letter templates',
+    settings: 'Settings',
+    users: 'Users',
     login: 'Log in',
   },
 };

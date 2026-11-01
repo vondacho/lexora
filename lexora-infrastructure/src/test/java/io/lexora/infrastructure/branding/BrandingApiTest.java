@@ -71,6 +71,7 @@ class BrandingApiTest {
     @SpringBootTest(properties = {
             "lexora.branding.office-name=Étude Exemple",
             "lexora.branding.tagline-fr=juriste & médiatrice",
+            "lexora.branding.tagline-en=",
             "lexora.branding.accent-color=#7A1F5C",
             "lexora.branding.logo=classpath:branding/test-logo.svg",
             "lexora.branding.logo-includes-name=true"})

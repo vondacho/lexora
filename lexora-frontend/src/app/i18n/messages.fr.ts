@@ -10,6 +10,8 @@ import { folderFr } from '../features/folder/folder.i18n';
 import { homeFr } from '../features/home/home.i18n';
 import { shellFr } from '../shell/shell.i18n';
 import { loginFr } from '../features/login/login.i18n';
+import { settingsFr } from '../features/settings/settings.i18n';
+import { usersFr } from '../features/users/users.i18n';
 
 /** French texts of the interface, one section per screen. */
 export const fr = {
@@ -25,6 +27,8 @@ export const fr = {
   vat: vatFr,
   summaries: summariesFr,
   templates: templatesFr,
+  settings: settingsFr,
+  users: usersFr,
 };
 
 export type Messages = typeof fr;

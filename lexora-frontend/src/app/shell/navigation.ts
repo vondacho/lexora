@@ -6,6 +6,8 @@ export type NavKey = keyof typeof shellFr.nav;
 export interface NavItem {
   path: string;
   key: NavKey;
+  /** Shown only to users holding this grant (module:page). */
+  grant?: string;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -17,4 +19,6 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/tva', key: 'vat' },
   { path: '/syntheses', key: 'summaries' },
   { path: '/modeles', key: 'templates' },
+  { path: '/parametres', key: 'settings' },
+  { path: '/utilisateurs', key: 'users', grant: 'admin:users' },
 ];

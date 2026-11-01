@@ -60,6 +60,16 @@ export const routes: Routes = [
         data: { titleKey: 'templates' },
         loadComponent: () => import('./features/templates/templates-page').then((m) => m.TemplatesPage),
       },
+      {
+        path: 'parametres',
+        data: { titleKey: 'settings' },
+        loadComponent: () => import('./features/settings/settings-page').then((m) => m.SettingsPage),
+      },
+      {
+        path: 'utilisateurs',
+        data: { titleKey: 'users' },
+        loadComponent: () => import('./features/users/users-page').then((m) => m.UsersPage),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

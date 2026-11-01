@@ -109,6 +109,7 @@ export const ERROR_MESSAGES_FR: Record<Problem.CodeEnum, Translate> = {
   BANK_RECEIPT_INVALID: () => 'Un encaissement demande une date et un montant supérieur à zéro.',
   USER_EXISTS: (p) => `L’utilisateur « ${v(p, 'username')} » existe déjà.`,
   UNKNOWN_GRANT: (p) => `Le droit « ${v(p, 'grant')} » n’existe pas.`,
+  OWN_ACCESS: () => 'Vous ne pouvez ni supprimer votre propre compte ni retirer votre droit de gérer les utilisateurs.',
 };
 
 const NAMES_EN: Record<string, string> = {
@@ -201,6 +202,7 @@ export const ERROR_MESSAGES_EN: Record<Problem.CodeEnum, Translate> = {
   BANK_RECEIPT_INVALID: () => 'A receipt needs a date and an amount above zero.',
   USER_EXISTS: (p) => `The user “${v(p, 'username')}” already exists.`,
   UNKNOWN_GRANT: (p) => `The grant “${v(p, 'grant')}” does not exist.`,
+  OWN_ACCESS: () => 'You cannot delete your own account nor remove your own right to manage users.',
 };
 
 /** The text of a problem returned by the API in the current language, or null when it carries no known code. */

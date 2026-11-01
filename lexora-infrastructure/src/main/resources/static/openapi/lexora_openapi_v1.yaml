@@ -1431,6 +1431,7 @@ components:
             - BANK_RECEIPT_INVALID
             - USER_EXISTS
             - UNKNOWN_GRANT
+            - OWN_ACCESS
         params:
           type: object
           additionalProperties: true
