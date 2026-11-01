@@ -70,6 +70,8 @@ export class OrderEditor {
   private readonly booking = inject(BookingService);
 
   readonly order = input<StandingOrder | null>(null);
+  /** The books of this folder (tutelage); the office's when absent. */
+  readonly folderId = input<number | null>(null);
   readonly canModify = input(false);
   readonly saved = output<number>();
   readonly deleted = output<void>();
@@ -126,7 +128,9 @@ export class OrderEditor {
       const result = await firstValueFrom(
         existing
           ? this.booking.updateStandingOrder({ id: existing.id, standingOrderInput: body })
-          : this.booking.createOfficeStandingOrder({ standingOrderInput: body }),
+          : this.folderId()
+            ? this.booking.createFolderStandingOrder({ folderId: this.folderId()!, standingOrderInput: body })
+            : this.booking.createOfficeStandingOrder({ standingOrderInput: body }),
       );
       this.saved.emit(result.id);
     } catch (e: unknown) {

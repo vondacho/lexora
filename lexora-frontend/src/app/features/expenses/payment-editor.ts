@@ -126,6 +126,8 @@ export class PaymentEditor {
   /** null: a new payment. */
   protected readonly tx = texts;
   readonly payment = input<OutgoingPayment | null>(null);
+  /** The books of this folder (tutelage); the office's when absent. */
+  readonly folderId = input<number | null>(null);
   readonly canModify = input(false);
   readonly saved = output<number>();
   readonly deleted = output<void>();
@@ -207,7 +209,9 @@ export class PaymentEditor {
       const result = await firstValueFrom(
         existing
           ? this.booking.updateOutgoingPayment({ id: existing.id, outgoingPaymentInput: body })
-          : this.booking.recordOfficePayment({ outgoingPaymentInput: body }),
+          : this.folderId()
+            ? this.booking.recordFolderPayment({ folderId: this.folderId()!, outgoingPaymentInput: body })
+            : this.booking.recordOfficePayment({ outgoingPaymentInput: body }),
       );
       this.saved.emit(result.id);
     } catch (e: unknown) {

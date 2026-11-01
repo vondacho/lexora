@@ -1,3 +1,4 @@
+.back { display: inline-block; margin-bottom: 8px; font-size: 14px; }
 .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .sub { margin: 4px 0 0; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }

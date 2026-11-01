@@ -36,6 +36,9 @@
           </p>
         </div>
         <div class="buttons">
+          @if (d.folder.type === 'TUTELAGE' && can.accounts) {
+            <a class="btn" [routerLink]="['/dossiers', d.folder.id, 'comptes']">{{ tx().folder.page.accounts }}</a>
+          }
           @if (can.folder) {
             <button type="button" class="btn" [class.on]="panel() === 'folder'" (click)="open('folder')">{{ tx().folder.page.edit }}</button>
           }

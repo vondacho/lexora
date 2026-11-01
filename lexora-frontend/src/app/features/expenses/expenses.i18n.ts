@@ -3,6 +3,11 @@ const s = (n: number) => (n > 1 ? 's' : '');
 export const expensesFr = {
   title: 'Dépenses du bureau',
   sub: 'Paiements ponctuels et ordres permanents, TVA comprise.',
+  folder: {
+    title: (name: string) => `Comptes de la tutelle ${name}`,
+    sub: 'Paiements faits pour la personne sous tutelle et ses ordres permanents, tenus à part des comptes du bureau.',
+    back: (name: string) => `← Dossier ${name}`,
+  },
   newOrder: '+ Ordre permanent',
   newPayment: '+ Dépense',
   loading: 'Chargement des dépenses…',
@@ -100,6 +105,11 @@ const sEn = (n: number) => (n !== 1 ? 's' : '');
 export const expensesEn: typeof expensesFr = {
   title: 'Office expenses',
   sub: 'One-off payments and standing orders, VAT included.',
+  folder: {
+    title: (name: string) => `Accounts of the guardianship ${name}`,
+    sub: 'Payments made for the person under guardianship and their standing orders, kept apart from the office’s books.',
+    back: (name: string) => `← Folder ${name}`,
+  },
   newOrder: '+ Standing order',
   newPayment: '+ Expense',
   loading: 'Loading the expenses…',

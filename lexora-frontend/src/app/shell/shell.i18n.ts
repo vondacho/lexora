@@ -37,6 +37,7 @@ export const shellFr = {
     templates: 'Modèles de lettres',
     settings: 'Paramètres',
     users: 'Utilisateurs',
+    accounts: 'Comptes de tutelle',
     login: 'Connexion',
   },
 };
@@ -78,6 +79,7 @@ export const shellEn: typeof shellFr = {
     templates: 'Letter templates',
     settings: 'Settings',
     users: 'Users',
+    accounts: 'Guardianship accounts',
     login: 'Log in',
   },
 };

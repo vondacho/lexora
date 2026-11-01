@@ -69,3 +69,18 @@ databaseChangeLog:
             path: db/h2/demo-recall-templates.sql
             splitStatements: true
             stripComments: true
+  - changeSet:
+      id: h2-demo-tutelage
+      author: lexora
+      dbms: h2
+      comment: A tutelage folder with its own payments and standing orders
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM invo_folders WHERE fold_name = 'Dubois (tutelle)'
+      changes:
+        - sqlFile:
+            path: db/h2/demo-tutelage.sql
+            splitStatements: true
+            stripComments: true

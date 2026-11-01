@@ -1,7 +1,15 @@
+@if (folderId(); as fid) {
+  <a class="back" [routerLink]="['/dossiers', fid]">{{ tx().expenses.folder.back(folderName() ?? '') }}</a>
+}
 <div class="head">
   <div>
-    <h1>{{ tx().expenses.title }}</h1>
-    <p class="muted sub">{{ tx().expenses.sub }}</p>
+    @if (folderId()) {
+      <h1>{{ tx().expenses.folder.title(folderName() ?? '') }}</h1>
+      <p class="muted sub">{{ tx().expenses.folder.sub }}</p>
+    } @else {
+      <h1>{{ tx().expenses.title }}</h1>
+      <p class="muted sub">{{ tx().expenses.sub }}</p>
+    }
   </div>
   <div class="buttons">
     @if (can.orderCreate) {
@@ -27,11 +35,13 @@
         <span class="value">{{ figures().monthTotal | chf }}</span>
         <span class="note">{{ tx().expenses.payments(figures().monthCount) }}</span>
       </div>
-      <div class="tile">
-        <span class="label">{{ tx().expenses.vatIncluded }}</span>
-        <span class="value">{{ figures().monthTax | chf }}</span>
-        <span class="note">{{ tx().expenses.vatNote }}</span>
-      </div>
+      @if (!folderId()) {
+        <div class="tile">
+          <span class="label">{{ tx().expenses.vatIncluded }}</span>
+          <span class="value">{{ figures().monthTax | chf }}</span>
+          <span class="note">{{ tx().expenses.vatNote }}</span>
+        </div>
+      }
       <div class="tile">
         <span class="label">{{ tx().expenses.toPay }}</span>
         <span class="value" [class.warn]="figures().unpaidTotal > 0">{{ figures().unpaidTotal | chf }}</span>
@@ -126,6 +136,7 @@
           <aside class="side">
             <lx-payment-editor
               [payment]="editedPayment()"
+              [folderId]="folderId()"
               [canModify]="selectedPayment() === 'new' ? can.create : can.modify"
               (saved)="afterPayment(selectedPayment() === 'new' ? tx().expenses.added : tx().expenses.modified, $event)"
               (deleted)="afterPayment(tx().expenses.deleted, null)"
@@ -182,6 +193,7 @@
           <aside class="side">
             <lx-order-editor
               [order]="editedOrder()"
+              [folderId]="folderId()"
               [canModify]="selectedOrder() === 'new' ? can.orderCreate : can.orderModify"
               (saved)="afterOrder(selectedOrder() === 'new' ? tx().expenses.orderCreated : tx().expenses.orderModified, $event)"
               (deleted)="afterOrder(tx().expenses.orderDeleted, null)"

@@ -70,6 +70,7 @@ export class FolderPage {
     folder: this.auth.hasGrant('invoicing:folder_modify'),
     customerCreate: this.auth.hasGrant('invoicing:customer_create'),
     customerModify: this.auth.hasGrant('invoicing:customer_modify'),
+    accounts: this.auth.hasGrant('booking:payments_list'),
   };
   /** The client edited in the side panel; null for a new one. */
   protected readonly editedCustomer = signal<Customer | null>(null);

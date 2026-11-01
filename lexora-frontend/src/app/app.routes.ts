@@ -20,6 +20,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/home/home').then((m) => m.Home),
       },
       {
+        path: 'dossiers/:id/comptes',
+        data: { titleKey: 'accounts' },
+        loadComponent: () => import('./features/expenses/expenses-page').then((m) => m.ExpensesPage),
+      },
+      {
         path: 'dossiers/:id',
         data: { titleKey: 'folder' },
         loadComponent: () => import('./features/folder/folder-page').then((m) => m.FolderPage),

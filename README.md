@@ -88,6 +88,7 @@ followed by demo data. QR-bills use the sample QR-IBAN of the Swiss guidelines.
 | Folders to invoice | Rochat c. Rochat, Martin & Rossi (partly covered by a cash advance), Dupont c. Dupont, Bernasconi |
 | Paid invoices | Pittet c. Pittet (bank transfer), Hug (cash, this month) |
 | Office books | standing orders for the rent and the insurance with their payments of this month and the last, phone bills, office supplies, an unpaid membership fee |
+| Tutelage | Dubois (tutelle): its own books, with the rent and health insurance as standing orders and two one-off payments |
 
 The dates are relative to the day the database is created: the cases are overdue and the current month has figures.
 Delete `~/.lexora/h2` to recreate the data with today's dates.

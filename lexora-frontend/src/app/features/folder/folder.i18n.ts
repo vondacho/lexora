@@ -195,6 +195,7 @@ export const folderFr = {
     removed: 'Client supprimé.',
   },
   page: {
+    accounts: 'Comptes de la tutelle',
     loading: 'Chargement du dossier…',
     missing: 'Dossier introuvable',
     missingText: (id: string) => `Le dossier n° ${id} n’existe pas ou plus.`,
@@ -482,6 +483,7 @@ export const folderEn: typeof folderFr = {
     removed: 'Client deleted.',
   },
   page: {
+    accounts: 'Guardianship accounts',
     loading: 'Loading the folder…',
     missing: 'Folder not found',
     missingText: (id: string) => `Folder no. ${id} does not exist (any more).`,

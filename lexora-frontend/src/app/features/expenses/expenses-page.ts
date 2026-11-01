@@ -1,8 +1,8 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, firstValueFrom, forkJoin, map, of } from 'rxjs';
-import { BookingService, NextExecution, OutgoingPayment, StandingOrder } from '../../api/generated';
+import { BookingService, FoldersService, NextExecution, OutgoingPayment, StandingOrder } from '../../api/generated';
 import { AuthService } from '../../core/auth.service';
 import { ChfPipe, SwissDatePipe } from '../../shared/format';
 import { todayIso } from '../../shared/money';
@@ -22,10 +22,13 @@ interface Books {
 
 const FILTERS: KindFilter[] = ['all', 'BANK', 'EXPENSE', 'PERMANENT', 'unpaid'];
 
-/** Office expenses: one-off payments month by month, and the standing orders booked every month. */
+/**
+ * Expenses month by month and the standing orders booked every month: the office's (/depenses), or those of a
+ * tutelage folder (/dossiers/:id/comptes), which keeps its own books.
+ */
 @Component({
   selector: 'lx-expenses-page',
-  imports: [ChfPipe, SwissDatePipe, PaymentEditor, OrderEditor],
+  imports: [ChfPipe, SwissDatePipe, PaymentEditor, OrderEditor, RouterLink],
   templateUrl: './expenses-page.html',
   styleUrl: './expenses-page.css',
 })
@@ -33,6 +36,16 @@ export class ExpensesPage {
   private readonly booking = inject(BookingService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly folders = inject(FoldersService);
+
+  /** Route parameter of /dossiers/:id/comptes; absent for the office. */
+  readonly id = input<string>();
+  protected readonly folderId = computed(() => {
+    // the input is bound after the constructor's first load: the route has it from the start
+    const id = this.id() ?? this.route.snapshot.paramMap.get('id');
+    return id ? Number(id) : null;
+  });
+  protected readonly folderName = signal<string | null>(null);
 
   protected readonly can = {
     create: this.auth.hasGrant('booking:payment_create'),
@@ -161,7 +174,8 @@ export class ExpensesPage {
     this.executing.set(true);
     this.executionError.set(null);
     try {
-      const booked = await firstValueFrom(this.booking.executeStandingOrders({ executionInput: { month } }));
+      const folderId = this.folderId() ?? undefined;
+      const booked = await firstValueFrom(this.booking.executeStandingOrders({ executionInput: { month, folderId } }));
       this.confirmExecution.set(false);
       await this.reload();
       this.month.set(month);
@@ -175,14 +189,22 @@ export class ExpensesPage {
 
   /** Loads the books; the previous figures stay on screen while it runs. */
   private async reload(): Promise<void> {
+    const folderId = this.folderId();
     try {
       const books = await firstValueFrom(
         forkJoin({
-          payments: this.booking.listOfficePayments(),
-          orders: this.can.orders ? this.booking.listOfficeStandingOrders() : of([] as StandingOrder[]),
-          next: this.booking.getNextExecution({}).pipe(catchError(() => of(null))),
+          payments: folderId ? this.booking.listFolderPayments({ folderId }) : this.booking.listOfficePayments(),
+          orders: !this.can.orders
+            ? of([] as StandingOrder[])
+            : folderId
+              ? this.booking.listFolderStandingOrders({ folderId })
+              : this.booking.listOfficeStandingOrders(),
+          next: this.booking.getNextExecution(folderId ? { folderId } : {}).pipe(catchError(() => of(null))),
         }),
       );
+      if (folderId && this.folderName() === null) {
+        this.folderName.set((await firstValueFrom(this.folders.getFolder({ id: folderId }).pipe(catchError(() => of(null)))))?.name ?? '');
+      }
       this.data.set(books);
       this.state.set('ready');
     } catch {
