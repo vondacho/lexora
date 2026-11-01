@@ -74,6 +74,11 @@ network access to nodejs.org and the npm registry are needed for the first build
 The tests run on an in-memory H2 database created from an H2 copy of the legacy schema; Hibernate validates every
 entity against it.
 
+Acceptance scenarios describe the office's rules in Gherkin (`lexora-infrastructure/src/test/resources/features`):
+Cucumber runs them in `mvn verify` against the REST API, in the same Spring context and H2 database as the API tests
+(`AcceptanceTest`; steps in `io.lexora.infrastructure.acceptance`). Each scenario opens its own folder. The report is
+`lexora-infrastructure/target/cucumber/backend.html`.
+
 End-to-end tests drive the built jar in Chrome: `cd lexora-frontend && npm run e2e` after `mvn package -DskipTests`
 (see [the front end's README](lexora-frontend/README.md#end-to-end-tests)).
 
