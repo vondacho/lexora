@@ -58,6 +58,12 @@ Documentation:
 Java 21 (builds and runs on 25), Spring Boot 4.1, Spring Data JPA / Hibernate 7, Liquibase 5, OpenHTMLtoPDF and the Swiss QR-bill generator (PDF documents), Spring Security 7, MySQL Connector/J,
 openapi-generator 7.26 (contract first), Scalar (API reference); tests with JUnit 6, AssertJ, MockMvc, H2, ArchUnit.
 
+## Deployment
+
+`deploy/` holds the production setup: MySQL 8.4, the application, Caddy for HTTPS and nightly backups, run with
+Docker Compose. See [deployment](docs/deployment.md) to install and operate it, and [switch-over](docs/go-live.md)
+for the day the office leaves the PHP application.
+
 ## Build and test
 
 ```bash

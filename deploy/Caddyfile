@@ -1,0 +1,13 @@
+# HTTPS in front of Lexora. Caddy obtains and renews the certificate of LEXORA_DOMAIN by itself (Let's Encrypt),
+# provided the domain points to this server and ports 80 and 443 are open. With LEXORA_DOMAIN=localhost it uses
+# a local certificate instead, for trying the setup on a workstation.
+{$LEXORA_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		-Server
+	}
+	reverse_proxy lexora:8080
+}
