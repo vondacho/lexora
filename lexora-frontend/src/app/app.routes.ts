@@ -36,6 +36,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/folders/folders-page').then((m) => m.FoldersPage),
       },
       {
+        path: 'debiteurs/payes',
+        data: { titleKey: 'paid' },
+        loadComponent: () => import('./features/paid/paid-page').then((m) => m.PaidPage),
+      },
+      {
         path: 'debiteurs',
         data: { titleKey: 'debtors' },
         loadComponent: () => import('./features/debtors/debtors-page').then((m) => m.DebtorsPage),

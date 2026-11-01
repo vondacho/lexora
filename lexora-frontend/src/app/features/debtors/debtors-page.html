@@ -1,5 +1,10 @@
 <a routerLink="/a-traiter" class="back">{{ tx().common.backToTodo }}</a>
-<h1>{{ tx().shell.nav.debtors }}</h1>
+<div class="title-row">
+  <h1>{{ tx().shell.nav.debtors }}</h1>
+  @if (canSeePaid) {
+    <a routerLink="/debiteurs/payes" class="paid-link">{{ tx().paid.link }}</a>
+  }
+</div>
 <p class="muted intro">{{ tx().debtors.intro }}</p>
 
 @if (done(); as d) {

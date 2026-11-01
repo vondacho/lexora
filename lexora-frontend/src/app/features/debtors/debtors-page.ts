@@ -77,6 +77,7 @@ export class DebtorsPage {
   private readonly letterSection = viewChild<ElementRef<HTMLElement>>('letterSection');
 
   protected readonly tx = texts;
+  protected readonly canSeePaid = this.auth.hasGrant('invoicing:debtors_payed');
   protected readonly chips = CHIPS;
   protected readonly today = todayIso();
   protected readonly issuer = this.auth.user;

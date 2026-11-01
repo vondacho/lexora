@@ -38,6 +38,7 @@ export const shellFr = {
     settings: 'Paramètres',
     users: 'Utilisateurs',
     accounts: 'Comptes de tutelle',
+    paid: 'Documents payés',
     login: 'Connexion',
   },
 };
@@ -80,6 +81,7 @@ export const shellEn: typeof shellFr = {
     settings: 'Settings',
     users: 'Users',
     accounts: 'Guardianship accounts',
+    paid: 'Paid documents',
     login: 'Log in',
   },
 };

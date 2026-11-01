@@ -12,6 +12,7 @@ import { shellEn } from '../shell/shell.i18n';
 import { loginEn } from '../features/login/login.i18n';
 import { settingsEn } from '../features/settings/settings.i18n';
 import { usersEn } from '../features/users/users.i18n';
+import { paidEn } from '../features/paid/paid.i18n';
 import type { Messages } from './messages.fr';
 
 /** English texts: typed on the French ones, a missing text does not compile. */
@@ -30,4 +31,5 @@ export const en: Messages = {
   templates: templatesEn,
   settings: settingsEn,
   users: usersEn,
+  paid: paidEn,
 };
