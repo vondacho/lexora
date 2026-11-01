@@ -58,17 +58,18 @@ class LiquibaseBaselineTest {
                     applied.put(rows.getString(1), rows.getString(2));
                 }
             }
-            assertThat(applied).isEqualTo(Map.of(
-                    "0001-legacy-schema-h2", "MARK_RAN",
-                    "0002-invo-models-single-page", "MARK_RAN",
-                    "0003-tickets-issued-for-documents", "EXECUTED",
-                    "0004-migrate-legacy-ticket-links", "EXECUTED",
-                    "0005-vat-payments", "EXECUTED",
-                    "0005-vat-payment-grant", "EXECUTED",
-                    "0006-vat-payment-expense", "EXECUTED",
-                    "0007-bank-entries", "EXECUTED",
-                    "0008-folders-without-type", "EXECUTED",
-                    "0008-sessions-without-date", "EXECUTED"));
+            assertThat(applied).isEqualTo(Map.ofEntries(
+                    Map.entry("0001-legacy-schema-h2", "MARK_RAN"),
+                    Map.entry("0002-invo-models-single-page", "MARK_RAN"),
+                    Map.entry("0003-tickets-issued-for-documents", "EXECUTED"),
+                    Map.entry("0004-migrate-legacy-ticket-links", "EXECUTED"),
+                    Map.entry("0005-vat-payments", "EXECUTED"),
+                    Map.entry("0005-vat-payment-grant", "EXECUTED"),
+                    Map.entry("0006-vat-payment-expense", "EXECUTED"),
+                    Map.entry("0007-bank-entries", "EXECUTED"),
+                    Map.entry("0008-folders-without-type", "EXECUTED"),
+                    Map.entry("0008-sessions-without-date", "EXECUTED"),
+                    Map.entry("0009-expense-dates-mistyped", "EXECUTED")));
             // whoever could see the VAT report may now record VAT payments, once
             try (ResultSet rows = sql.executeQuery("SELECT gran_user_name FROM all_grants WHERE gran_page_name = 'vat_payment'")) {
                 assertThat(rows.next()).isTrue();

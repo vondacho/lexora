@@ -77,8 +77,9 @@ Data that Lexora could not read, corrected by Liquibase change 0008:
 
 Data to correct by hand (Lexora shows it as PHP did):
 
-- 9 office payments with a mistyped year in one of their two dates (2103, 3017, 0213…); the overview shows the
-  years 2103 and 3017.
+- 9 office payments with a mistyped year in one of their two dates. Four paid dates are corrected by Liquibase
+  change 0009 (decided 2026-11-01): 2103 is 2013 (3 payments) and 3017 is 2017 (1), each taking its entry date. Five
+  remain, with years 0208, 0209, 0213, 0217 and 0222 in one of their dates.
 - 53 documents (22 invoices, 31 requests; 10 still open) dated before the mandate of every client of their folder
   ("actif depuis" later than the document): they cannot be printed nor reminded, as in PHP, until the mandate dates
   are corrected.
