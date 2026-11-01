@@ -1,0 +1,12 @@
+# Office payments whose paid date was typed with a wrong year (production data of July 2023), corrected as decided
+# on 2026-11-01: 2103 is 2013 and 3017 is 2017. In each case the right date is the entry date of the payment.
+databaseChangeLog:
+  - changeSet:
+      id: 0009-expense-dates-mistyped
+      author: lexora
+      changes:
+        - sql:
+            sql: >-
+              UPDATE book_payments SET pay_payed_date = pay_date
+              WHERE pay_id IN (4860, 4944, 4947, 5552) AND pay_payed_date > '2100-01-01'
+                AND pay_date BETWEEN '2013-01-01' AND '2017-12-31'
