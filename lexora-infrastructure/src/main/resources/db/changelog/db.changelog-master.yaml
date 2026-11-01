@@ -34,3 +34,6 @@ databaseChangeLog:
   - include:
       file: changes/0011-mandates-before-documents.yaml
       relativeToChangelogFile: true
+  - include:
+      file: changes/0012-legacy-tables-innodb.yaml
+      relativeToChangelogFile: true
