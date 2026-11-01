@@ -1,0 +1,9 @@
+**/target
+**/node_modules
+**/dist
+**/.angular
+lexora-frontend/src/app/api/generated
+.git
+.idea
+.vscode
+**/*.iml

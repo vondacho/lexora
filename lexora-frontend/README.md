@@ -43,6 +43,10 @@ npm run build      # production build in dist/lexora-frontend
 `ng serve` forwards `/api` to `http://localhost:8080` (`proxy.conf.json`), so the browser sees one origin. When the
 front end is served from another origin, add it to `lexora.security.allowed-origins` of the API.
 
+In production the front end is not served apart: `mvn verify` at the root builds this folder as the Maven module
+`lexora-frontend` (its own Node in `target/`, `npm ci`, `npm run build`, `npm test`) and the API's jar serves it,
+with `index.html` for every screen path such as `/dossiers/2` (`FrontendConfiguration`).
+
 ## API client
 
 `npm run generate:api` (run automatically before `start`, `build` and `test`) generates the Angular services and models

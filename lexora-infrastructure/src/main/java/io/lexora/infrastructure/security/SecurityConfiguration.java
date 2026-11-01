@@ -53,7 +53,11 @@ class SecurityConfiguration {
                         .requestMatchers("/actuator/health/**", "/openapi/**", "/scalar", "/scalar/**").permitAll()
                         // the brand is shown by the login page
                         .requestMatchers(HttpMethod.GET, "/api/branding", "/api/branding/**").permitAll()
-                        .anyRequest().authenticated());
+                        .requestMatchers("/api/**", "/actuator/**").authenticated()
+                        // everything else is the front end's files and screens (FrontendConfiguration): its data
+                        // comes from the API above, so the files themselves hold nothing to protect
+                        .requestMatchers(HttpMethod.GET, "/**").permitAll()
+                        .anyRequest().denyAll());
         return http.build();
     }
 

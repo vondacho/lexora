@@ -18,6 +18,12 @@
             <groupId>io.lexora</groupId>
             <artifactId>lexora-application</artifactId>
         </dependency>
+        <dependency>
+            <!-- the Angular application, under META-INF/resources; empty when built with -Dfrontend.skip=true -->
+            <groupId>io.lexora</groupId>
+            <artifactId>lexora-frontend</artifactId>
+            <scope>runtime</scope>
+        </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>

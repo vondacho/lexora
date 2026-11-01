@@ -61,8 +61,15 @@ openapi-generator 7.26 (contract first), Scalar (API reference); tests with JUni
 ## Build and test
 
 ```bash
-mvn verify
+mvn verify                      # everything: API, front end (built and unit-tested), one jar
+mvn verify -Dfrontend.skip=true # API only, faster; the jar then serves no front end
 ```
+
+`lexora-frontend` is a Maven module too: the build downloads its own Node (version of `.nvmrc`) into
+`lexora-frontend/target`, runs `npm ci`, `npm run build` (which regenerates the API client from the contract) and, unless
+`-DskipTests`, the Vitest tests. The application is packaged under `META-INF/resources` and
+`lexora-infrastructure/target/lexora.jar` serves it next to the API: one jar, one port, one origin, no CORS. Java and
+network access to nodejs.org and the npm registry are needed for the first build.
 
 The tests run on an in-memory H2 database created from an H2 copy of the legacy schema; Hibernate validates every
 entity against it.
@@ -93,6 +100,7 @@ java -jar lexora-infrastructure/target/lexora.jar --spring.profiles.active=h2
 
 | | |
 |---|---|
+| The application (log in as `demo` / `demo`) | http://localhost:8080 |
 | API reference (try requests with `demo` / `demo`) | http://localhost:8080/scalar |
 | H2 console | http://localhost:8080/h2-console — JDBC URL `jdbc:h2:file:~/.lexora/h2/lexora;MODE=MySQL;CASE_INSENSITIVE_IDENTIFIERS=TRUE;AUTO_SERVER=TRUE`, user `sa`, no password |
 | Database files | `~/.lexora/h2` (`LEXORA_H2_DIR`); delete the folder to start again from scratch |
@@ -102,8 +110,8 @@ curl -u demo:demo http://localhost:8080/api/folders
 curl -u demo:demo http://localhost:8080/api/folders/1/invoice-draft
 ```
 
-With the API running, start the front end and log in as `demo` / `demo` at http://localhost:4200
-(see [lexora-frontend/README.md](lexora-frontend/README.md)):
+To work on the front end, run it with `ng serve` instead, which reloads on each change, and log in at
+http://localhost:4200 (see [lexora-frontend/README.md](lexora-frontend/README.md)):
 
 ```bash
 cd lexora-frontend && npm install && npm start
@@ -111,6 +119,18 @@ cd lexora-frontend && npm install && npm start
 
 To try the bank import ("Encaissements"), write a sample camt.054 file paying the open documents of the running API:
 `python3 tools/sample-camt054.py` (writes `camt054-demo.xml`; options `--url`, `--user`, `--password`, `--out`).
+
+## Docker
+
+```bash
+docker build -t lexora .
+docker run -p 8080:8080 -e LEXORA_DB_HOST=... -e LEXORA_DB_NAME=... -e LEXORA_DB_USER=... -e LEXORA_DB_PASSWORD=... lexora
+```
+
+The image builds the jar (front end included) in a first stage and runs it as a non-root user on Java 21. Settings are
+the environment variables below; images of the brand or a font are mounted, e.g. `-v /etc/lexora:/etc/lexora:ro` with
+`LEXORA_BRANDING_LOGO=file:/etc/lexora/logo.svg`. Behind a reverse proxy, forward one host to port 8080 and serve it
+over HTTPS: the login is HTTP Basic.
 
 ## Run on MySQL
 

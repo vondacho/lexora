@@ -21,6 +21,7 @@
     <modules>
         <module>lexora-domain</module>
         <module>lexora-application</module>
+        <module>lexora-frontend</module>
         <module>lexora-infrastructure</module>
     </modules>
 
@@ -40,6 +41,11 @@
             <dependency>
                 <groupId>io.lexora</groupId>
                 <artifactId>lexora-domain</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.lexora</groupId>
+                <artifactId>lexora-frontend</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
