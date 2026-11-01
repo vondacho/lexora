@@ -1,0 +1,47 @@
+# The legacy tables were MyISAM, which ignores transactions: a use case failing half-way left half its writes.
+# InnoDB makes each use case all-or-nothing and lets backups run without locking (mysqldump --single-transaction).
+# Legacy rows may hold zero dates ('0000-00-00'), which MySQL 8's strict mode refuses while copying a table: the
+# conversion relaxes the session's mode and restores it afterwards. Run on MySQL only; H2 has no engines.
+databaseChangeLog:
+  - changeSet:
+      id: 0012-legacy-tables-innodb
+      author: lexora
+      dbms: mysql,mariadb
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: 0
+            sql: >-
+              SELECT CASE WHEN COUNT(*) > 0 THEN 0 ELSE 1 END FROM information_schema.tables
+              WHERE table_schema = DATABASE() AND engine = 'MyISAM'
+      changes:
+        - sql:
+            splitStatements: true
+            sql: >-
+              SET @lexora_sql_mode = @@SESSION.sql_mode;
+              SET SESSION sql_mode = REPLACE(REPLACE(REPLACE(@@SESSION.sql_mode, 'NO_ZERO_IN_DATE', ''), 'NO_ZERO_DATE', ''), 'STRICT_TRANS_TABLES', '');
+              ALTER TABLE all_grants ENGINE=InnoDB;
+              ALTER TABLE all_users ENGINE=InnoDB;
+              ALTER TABLE book_defaults ENGINE=InnoDB;
+              ALTER TABLE book_orders ENGINE=InnoDB;
+              ALTER TABLE book_payments ENGINE=InnoDB;
+              ALTER TABLE invo_advances ENGINE=InnoDB;
+              ALTER TABLE invo_customers ENGINE=InnoDB;
+              ALTER TABLE invo_defaults ENGINE=InnoDB;
+              ALTER TABLE invo_folders ENGINE=InnoDB;
+              ALTER TABLE invo_folders_status ENGINE=InnoDB;
+              ALTER TABLE invo_honoraries ENGINE=InnoDB;
+              ALTER TABLE invo_invoices ENGINE=InnoDB;
+              ALTER TABLE invo_invoices_distrib ENGINE=InnoDB;
+              ALTER TABLE invo_invoices_recalls ENGINE=InnoDB;
+              ALTER TABLE invo_invoices_tickets ENGINE=InnoDB;
+              ALTER TABLE invo_models ENGINE=InnoDB;
+              ALTER TABLE invo_payments ENGINE=InnoDB;
+              ALTER TABLE invo_recalls ENGINE=InnoDB;
+              ALTER TABLE invo_requests ENGINE=InnoDB;
+              ALTER TABLE invo_requests_distrib ENGINE=InnoDB;
+              ALTER TABLE invo_requests_recalls ENGINE=InnoDB;
+              ALTER TABLE invo_requests_tickets ENGINE=InnoDB;
+              ALTER TABLE invo_tickets ENGINE=InnoDB;
+              ALTER TABLE invo_wordings ENGINE=InnoDB;
+              SET SESSION sql_mode = @lexora_sql_mode;
