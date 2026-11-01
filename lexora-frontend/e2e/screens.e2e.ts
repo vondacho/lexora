@@ -24,6 +24,13 @@ for (const [path, title] of screens) {
   });
 }
 
+test('a folder number that does not exist says so', async ({ loggedIn: page }) => {
+  for (const id of ['99999', 'abc']) {
+    await page.goto(`/dossiers/${id}`);
+    await expect(page.locator('main h1')).toHaveText('Dossier introuvable');
+  }
+});
+
 test('the menu goes from screen to screen without reloading', async ({ loggedIn: page }) => {
   const nav = page.getByRole('navigation', { name: /./ }).first();
   for (const link of await nav.getByRole('link').all()) {
