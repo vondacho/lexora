@@ -69,7 +69,8 @@ class LiquibaseBaselineTest {
                     Map.entry("0007-bank-entries", "EXECUTED"),
                     Map.entry("0008-folders-without-type", "EXECUTED"),
                     Map.entry("0008-sessions-without-date", "EXECUTED"),
-                    Map.entry("0009-expense-dates-mistyped", "EXECUTED")));
+                    Map.entry("0009-expense-dates-mistyped", "EXECUTED"),
+                    Map.entry("0010-expense-dates-short-years", "EXECUTED")));
             // whoever could see the VAT report may now record VAT payments, once
             try (ResultSet rows = sql.executeQuery("SELECT gran_user_name FROM all_grants WHERE gran_page_name = 'vat_payment'")) {
                 assertThat(rows.next()).isTrue();
