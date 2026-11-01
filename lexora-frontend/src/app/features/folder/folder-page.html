@@ -146,6 +146,9 @@
           @if (figures(); as f) {
             <lx-customers-panel [dues]="f.dues" [canAdd]="can.customerCreate" [canEdit]="can.customerModify" (add)="editCustomer(null)" (edit)="editCustomer($event)" />
           }
+          @if (can.tickets) {
+            <lx-tickets-panel [data]="d" (selectKey)="showItem($event)" />
+          }
         </aside>
       </div>
     }

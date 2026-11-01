@@ -12,6 +12,7 @@ import { FolderStore } from './folder-store';
 import { InvoiceComposer } from './invoice-composer';
 import { ItemDetail } from './item-detail';
 import { ItemEditor } from './item-editor';
+import { TicketsPanel } from './tickets-panel';
 import { PaymentComposer } from './payment-composer';
 import { RequestComposer } from './request-composer';
 import { Timeline } from './timeline';
@@ -22,7 +23,7 @@ type Panel = 'invoice' | 'request' | 'payment' | 'folder' | 'customer' | 'edit';
 /** A folder: its timeline, what is owed, and the actions of the mockup. */
 @Component({
   selector: 'lx-folder-page',
-  imports: [RouterLink, ChfPipe, SwissDatePipe, Timeline, InvoiceComposer, RequestComposer, PaymentComposer, ItemDetail, ItemEditor, CustomersPanel, FolderEditor, CustomerEditor],
+  imports: [RouterLink, ChfPipe, SwissDatePipe, Timeline, InvoiceComposer, RequestComposer, PaymentComposer, ItemDetail, ItemEditor, TicketsPanel, CustomersPanel, FolderEditor, CustomerEditor],
   providers: [FolderStore],
   templateUrl: './folder-page.html',
   styleUrl: './folder-page.css',
@@ -71,6 +72,7 @@ export class FolderPage {
     customerCreate: this.auth.hasGrant('invoicing:customer_create'),
     customerModify: this.auth.hasGrant('invoicing:customer_modify'),
     accounts: this.auth.hasGrant('booking:payments_list'),
+    tickets: this.auth.hasGrant('invoicing:folder_content'),
   };
   /** The client edited in the side panel; null for a new one. */
   protected readonly editedCustomer = signal<Customer | null>(null);
@@ -105,6 +107,14 @@ export class FolderPage {
     this.notice.set(null);
     this.selectedKey.set(null);
     this.panel.set(panel);
+    this.revealSide();
+  }
+
+  /** Shows an item of the timeline (e.g. the document of a payment slip). */
+  protected showItem(key: string): void {
+    this.panel.set(null);
+    this.notice.set(null);
+    this.selectedKey.set(key);
     this.revealSide();
   }
 
