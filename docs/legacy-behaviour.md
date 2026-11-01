@@ -80,9 +80,10 @@ Data with mistakes:
 - 9 office payments with a mistyped year in one of their two dates, corrected (decided 2026-11-01), each taking its
   other date: Liquibase change 0009 for 2103 → 2013 (3 payments) and 3017 → 2017 (1), change 0010 for 0213 → 2013,
   0217 → 2017, 0222 → 2022, 0208 → 2018 and 0209 → 2019.
-- 53 documents (22 invoices, 31 requests; 10 still open) dated before the mandate of every client of their folder
-  ("actif depuis" later than the document): they cannot be printed nor reminded, as in PHP, until the mandate dates
-  are corrected.
+- 53 documents (22 invoices, 31 requests; 10 still open) in 36 folders were dated before the mandate of every client
+  of their folder: the "actif depuis" dates were mostly the day the client record was last saved (36 of the 52
+  clients). They could not be printed nor reminded, as in PHP. Liquibase change 0011 (decided 2026-11-01) moves the
+  start of those clients' mandates back to the folder's first such document.
 
 Hibernate 7 warns that MySQL 5.7 is no longer supported; production should move to MySQL 8.
 

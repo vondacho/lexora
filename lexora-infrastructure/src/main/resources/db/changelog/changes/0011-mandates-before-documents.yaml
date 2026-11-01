@@ -1,0 +1,40 @@
+# 53 documents of the production data (July 2023) are dated before the mandate of every client of their folder: the
+# "active since" dates were mostly the day the client record was last saved, not the start of the mandate. Decided on
+# 2026-11-01: in such a folder, a client whose mandate starts later takes the date of the folder's first document
+# without an active client, so that every document has its recipients again.
+# The first dates are computed into a work table first: MySQL cannot update invo_customers from a query reading it.
+databaseChangeLog:
+  - changeSet:
+      id: 0011-mandates-before-documents
+      author: lexora
+      changes:
+        - createTable:
+            tableName: lx_work_first_uncovered
+            columns:
+              - column: { name: folder_id, type: int }
+              - column: { name: first_date, type: date }
+        - sql:
+            comment: First document of each folder dated when none of its clients was active
+            sql: >-
+              INSERT INTO lx_work_first_uncovered (folder_id, first_date)
+              SELECT folder_id, MIN(doc_date) FROM (
+                SELECT i.invo_folder_id AS folder_id, i.invo_date AS doc_date FROM invo_invoices i
+                WHERE i.invo_date IS NOT NULL AND NOT EXISTS (SELECT 1 FROM invo_customers c
+                  WHERE c.cust_folder_id = i.invo_folder_id
+                    AND (c.cust_ibs IS NULL OR c.cust_ibs <= i.invo_date) AND (c.cust_abs IS NULL OR c.cust_abs >= i.invo_date))
+                UNION ALL
+                SELECT r.req_folder_id, r.req_date FROM invo_requests r
+                WHERE r.req_date IS NOT NULL AND NOT EXISTS (SELECT 1 FROM invo_customers c
+                  WHERE c.cust_folder_id = r.req_folder_id
+                    AND (c.cust_ibs IS NULL OR c.cust_ibs <= r.req_date) AND (c.cust_abs IS NULL OR c.cust_abs >= r.req_date))
+              ) uncovered GROUP BY folder_id
+        - sql:
+            comment: Clients whose mandate started after that document start on its date
+            sql: >-
+              UPDATE invo_customers SET cust_ibs = (
+                SELECT w.first_date FROM lx_work_first_uncovered w WHERE w.folder_id = invo_customers.cust_folder_id)
+              WHERE EXISTS (SELECT 1 FROM lx_work_first_uncovered w
+                WHERE w.folder_id = invo_customers.cust_folder_id AND invo_customers.cust_ibs > w.first_date
+                  AND (invo_customers.cust_abs IS NULL OR invo_customers.cust_abs >= w.first_date))
+        - dropTable:
+            tableName: lx_work_first_uncovered
