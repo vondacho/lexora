@@ -66,10 +66,19 @@ const DOCUMENT_TYPES_FR: Record<string, string> = {
  * Text of each error code of the API (Problem.code), per language. The type makes the lists complete: a code added
  * to the contract does not compile until it is translated in both.
  */
+/** Minutes to wait, rounded up, from params.retryAfterSeconds. */
+function minutes(params: Record<string, unknown> | undefined): number {
+  return Math.max(1, Math.ceil(Number(params?.['retryAfterSeconds'] ?? 60) / 60));
+}
+
 export const ERROR_MESSAGES_FR: Record<Problem.CodeEnum, Translate> = {
   INVALID_REQUEST: () => 'La demande est incomplète ou mal formée.',
   NOT_FOUND: (p) => capital(name(p, 'entity', 'l’élément')) + ' n’existe pas ou plus.',
   FORBIDDEN: () => 'Vos droits ne permettent pas cette opération.',
+  UNAUTHENTICATED: () => 'Connectez-vous pour continuer.',
+  BAD_CREDENTIALS: () => 'Nom d’utilisateur ou mot de passe incorrect.',
+  TOO_MANY_ATTEMPTS: (p) => `Trop d’essais manqués pour ce nom d’utilisateur. Réessayez dans ${minutes(p)} min.`,
+  SESSION_ENDED: () => 'Votre session a pris fin. Reconnectez-vous pour continuer.',
   FIELD_MANDATORY: (p) => 'Indiquez ' + name(p, 'field', 'le champ obligatoire') + '.',
   FIELD_TOO_LONG: (p) => `Texte trop long pour ${name(p, 'field', 'ce champ')} (${v(p, 'max')} caractères au plus).`,
   NEGATIVE_VALUE: (p) => `Indiquez une valeur positive pour ${name(p, 'field', 'ce champ')}.`,
@@ -163,6 +172,10 @@ export const ERROR_MESSAGES_EN: Record<Problem.CodeEnum, Translate> = {
   INVALID_REQUEST: () => 'The request is incomplete or malformed.',
   NOT_FOUND: (p) => capital(nameEn(p, 'entity', 'the item')) + ' does not exist (any more).',
   FORBIDDEN: () => 'Your rights do not allow this operation.',
+  UNAUTHENTICATED: () => 'Log in to go on.',
+  BAD_CREDENTIALS: () => 'Wrong user name or password.',
+  TOO_MANY_ATTEMPTS: (p) => `Too many failed attempts for this user name. Try again in ${minutes(p)} min.`,
+  SESSION_ENDED: () => 'Your session has ended. Log in again to go on.',
   FIELD_MANDATORY: (p) => 'Enter ' + nameEn(p, 'field', 'the mandatory field') + '.',
   FIELD_TOO_LONG: (p) => `Text too long for ${nameEn(p, 'field', 'this field')} (${v(p, 'max')} characters at most).`,
   NEGATIVE_VALUE: (p) => `Enter a positive value for ${nameEn(p, 'field', 'this field')}.`,

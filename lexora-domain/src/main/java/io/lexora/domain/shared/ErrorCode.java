@@ -14,6 +14,14 @@ public enum ErrorCode {
     NOT_FOUND,
     /** The user lacks the grant of the operation. */
     FORBIDDEN,
+    /** No credentials or token came with a request that needs them. */
+    UNAUTHENTICATED,
+    /** Unknown user name or wrong password. */
+    BAD_CREDENTIALS,
+    /** {retryAfterSeconds}: too many failed logins for this user name; wait before trying again. */
+    TOO_MANY_ATTEMPTS,
+    /** The token has expired (idle or maximum duration), the session was ended, or the password changed. */
+    SESSION_ENDED,
 
     // ----- values -----
     /** {field}: a mandatory text is empty. */

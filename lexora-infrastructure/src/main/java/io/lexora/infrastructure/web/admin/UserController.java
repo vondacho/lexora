@@ -105,7 +105,7 @@ class UserController implements UsersApi {
                 .shortcut(u.shortcut());
     }
 
-    private static UserDto toDto(UserAccount account) {
+    static UserDto toDto(UserAccount account) {
         User u = account.user();
         return new UserDto().username(u.username().value()).firstName(u.firstName()).lastName(u.lastName())
                 .shortcut(u.shortcut()).grants(account.grants().stream().map(Grant::authority).sorted().toList());

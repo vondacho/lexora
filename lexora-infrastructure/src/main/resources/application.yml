@@ -34,6 +34,13 @@ lexora:
     legacy-password-hashing: true
     allowed-origins:
       - http://localhost:4200
+    # HTTP Basic for scripts and curl (LEXORA_SECURITY_BASIC_AUTH); the web application logs in with a token
+    basic-auth: true
+    # key signing the tokens, at least 32 characters (LEXORA_SECURITY_TOKEN_SECRET); random when absent, so a
+    # restart ends every session
+    # token-secret: ...
+    token-idle: 1h    # a session ends after this time without activity
+    token-max: 8h     # and at the latest this time after the login
   branding:
     # shown by the front end, also on the login page; each one can be set as LEXORA_BRANDING_<NAME>, e.g.
     # LEXORA_BRANDING_OFFICE_NAME. Optional ones are commented out. See the README for an example.

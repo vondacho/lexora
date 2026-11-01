@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth.service';
 import { texts } from '../../i18n/i18n';
 import { LangToggle } from '../../i18n/lang-toggle';
 import { BrandMark } from '../../core/brand-mark';
+import { problemMessage } from '../../shared/problem';
 
 @Component({
   selector: 'lx-login',
@@ -19,13 +20,15 @@ export class Login {
 
   /** Page to return to after logging in (query parameter "retour"). */
   readonly retour = input<string>();
+  /** "session" when the previous session ended (query parameter "fin"). */
+  readonly fin = input<string>();
 
   protected username = '';
   protected password = '';
   protected readonly busy = signal(false);
   protected readonly t = texts;
-  /** Kind of failure, shown in the current language. */
-  protected readonly error = signal<'credentials' | 'server' | null>(null);
+  /** Why the login failed, in the current language. */
+  protected readonly error = signal<string | null>(null);
 
   protected submit(): void {
     if (!this.username || !this.password || this.busy()) {
@@ -42,7 +45,13 @@ export class Login {
       error: (e: unknown) => {
         this.busy.set(false);
         this.password = '';
-        this.error.set(e instanceof HttpErrorResponse && e.status === 401 ? 'credentials' : 'server');
+        this.error.set(
+          e instanceof HttpErrorResponse && e.status === 401
+            ? texts().login.badCredentials
+            : e instanceof HttpErrorResponse && e.status === 429
+              ? problemMessage(e)
+              : texts().common.serverDown,
+        );
       },
     });
   }

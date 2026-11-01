@@ -6,7 +6,8 @@ info:
     Back office of the office: client folders, fees (honoraries), provision requests, invoices, payment follow-up
     and the office books.
 
-    - Every call needs HTTP Basic credentials of a user (`all_users`). Each operation requires the page grant of the
+    - Every call needs a token from `POST /api/auth/login` (`Authorization: Bearer …`), or HTTP Basic credentials of
+      a user (`all_users`) when `lexora.security.basic-auth` is on (scripts). Each operation requires the page grant of the
       legacy application noted in its description (`module:page`); `GET /api/me` returns the grants of the caller.
     - Amounts are in Swiss francs with two decimals. Rates are percentages (`7.7` for 7.7 %).
     - Errors are RFC 9457 problem details: 400 invalid request, 401 not authenticated, 403 missing grant,
@@ -14,6 +15,7 @@ info:
 servers:
   - url: /
 security:
+  - bearerAuth: []
   - basicAuth: []
 tags:
   - name: Folders
@@ -48,6 +50,8 @@ tags:
     description: Financial reports
   - name: Users
     description: Users and grants
+  - name: Auth
+    description: Login with a token for the web application; the session ends after an hour without activity and at the latest eight hours after the login
   - name: Branding
     description: Name, colours and images of this installation, set by its deployment settings
 
@@ -1202,6 +1206,40 @@ paths:
         default: { $ref: '#/components/responses/Problem' }
 
   # ----- users -----------------------------------------------------------------------------------------------------
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Log in and receive a token
+      description: |
+        Public. The token is valid one hour (`expiresAt`) and renewed by `POST /api/auth/refresh` while the user is
+        active, never beyond `sessionEndsAt` (eight hours after the login). After five failures for one user name
+        within 15 minutes, logins of that name are refused for five minutes (429, `TOO_MANY_ATTEMPTS`).
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/LoginInput' } } }
+      responses:
+        '200': { description: Logged in, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshSession
+      summary: Renew the token of the current session
+      description: Needs a valid token; the new one keeps the end of the session.
+      responses:
+        '200': { description: The new token, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: End the current session
+      description: Every token of the session is refused afterwards.
+      responses:
+        '204': { description: Ended }
+        default: { $ref: '#/components/responses/Problem' }
   /api/branding:
     get:
       tags: [Branding]
@@ -1346,6 +1384,10 @@ paths:
 
 components:
   securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
     basicAuth:
       type: http
       scheme: basic
@@ -1395,6 +1437,10 @@ components:
             - INVALID_REQUEST
             - NOT_FOUND
             - FORBIDDEN
+            - UNAUTHENTICATED
+            - BAD_CREDENTIALS
+            - TOO_MANY_ATTEMPTS
+            - SESSION_ENDED
             - FIELD_MANDATORY
             - FIELD_TOO_LONG
             - NEGATIVE_VALUE
@@ -2209,6 +2255,21 @@ components:
         lastName: { type: string }
         shortcut: { type: string }
         grants: { type: array, items: { type: string }, description: 'Grants as module:page' }
+    # ----- auth -----------------------------------------------------------------------------------------------------
+    LoginInput:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 1, maxLength: 16 }
+        password: { type: string, minLength: 1, format: password }
+    Session:
+      type: object
+      required: [token, expiresAt, sessionEndsAt, user]
+      properties:
+        token: { type: string, description: 'Signed token (JWT), sent as Authorization: Bearer' }
+        expiresAt: { type: string, format: date-time, description: End of the token unless renewed }
+        sessionEndsAt: { type: string, format: date-time, description: End of the session; no renewal goes beyond }
+        user: { $ref: '#/components/schemas/User' }
     # ----- branding -------------------------------------------------------------------------------------------------
     Branding:
       type: object

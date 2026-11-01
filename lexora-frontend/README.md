@@ -57,12 +57,15 @@ generator.
 
 ## Authentication
 
-- The login page sends the credentials to `GET /api/me`; once accepted they are kept in `sessionStorage` (lost when the
-  tab is closed) and added to every `/api` call by `authInterceptor`.
-- Calls carry `X-Requested-With: XMLHttpRequest`, so the API answers 401 without `WWW-Authenticate` and the browser never
-  shows its own login popup.
-- A 401 during a session (password changed, user removed) ends the session and returns to the login page, which brings
-  the user back to where they were.
+- The login page sends the user name and password once to `POST /api/auth/login` and receives a token; only the token
+  and its times are kept, in `sessionStorage` (`lexora.session`, lost when the tab is closed). `authInterceptor` adds
+  `Authorization: Bearer …` to every `/api` call.
+- After a successful call, a token older than five minutes is renewed in the background (one renewal at a time): the
+  session lasts while the user works, ends after an hour without activity and at the latest eight hours after the
+  login. A timer at the token's end returns to the login page at once, with "Votre session a pris fin".
+- A 401 during a session (expired, ended, password changed, user removed) ends it and returns to the login page,
+  which brings the user back to where they were. Logging out ends the session on the server too.
+- Calls carry `X-Requested-With: XMLHttpRequest`, so the browser never shows its own login popup.
 - Amounts are computed in centimes with the rounding of the API (`shared/money.ts`): VAT truncated to 10 centimes,
   shares rounded to 5 centimes. Invoices and requests are always issued with shares: what each client owes, the payment
   form and the QR-bills work per client.

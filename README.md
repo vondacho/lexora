@@ -145,6 +145,9 @@ java -jar lexora-infrastructure/target/lexora.jar
 | `LEXORA_DB_USER`, `LEXORA_DB_PASSWORD` | `lexora`, empty | |
 | `lexora.security.legacy-password-hashing` | `true` | Keep MD5 for new passwords while the PHP application is in use. Set to `false` afterwards: new passwords use bcrypt and MD5 hashes are upgraded at login. |
 | `lexora.security.allowed-origins` | `http://localhost:4200` | CORS origins of the Angular front end |
+| `LEXORA_SECURITY_BASIC_AUTH` | `true` | Accept HTTP Basic credentials (scripts, curl); `false` leaves only the token login |
+| `LEXORA_SECURITY_TOKEN_SECRET` | random | Key signing the session tokens, at least 32 characters; random means a restart ends every session |
+| `lexora.security.token-idle`, `token-max` | `1h`, `8h` | A session ends after this time without activity, and at the latest this time after the login |
 | `LEXORA_LIQUIBASE_ENABLED` | `true` | Run the database migrations at startup |
 | `LEXORA_QR_BILL_IBAN`, `..._CREDITOR_NAME`, `..._STREET`, `..._HOUSE_NUMBER`, `..._POSTAL_CODE`, `..._TOWN` | empty | Creditor of the QR-bills; no QR-bill while the IBAN is empty. See [documents](docs/documents.md). |
 | `LEXORA_DOCUMENTS_FONT_FILE` | empty | TrueType font embedded in the documents (Helvetica otherwise) |
@@ -153,8 +156,27 @@ java -jar lexora-infrastructure/target/lexora.jar
 - API reference: `http://localhost:8080/scalar`, rendered by Scalar from the contract served at `/openapi/lexora_openapi_v1.yaml`
   (usable to generate the Angular client). Both are public.
 - Health: `/actuator/health`.
-- Every `/api/**` call needs HTTP Basic credentials of an `all_users` account; each endpoint requires the same page grant as
-  the legacy page (`GET /api/me` returns the user's grants). Only `GET /api/branding/**` is public: the login page shows it.
+- Every `/api/**` call needs a token or, while `lexora.security.basic-auth` is on, HTTP Basic credentials of an
+  `all_users` account; each endpoint requires the same page grant as the legacy page (`GET /api/me` returns the user's
+  grants). Only `POST /api/auth/login` and `GET /api/branding/**` are public: the login page uses them.
+
+### Login and sessions
+
+The web application never keeps the password. `POST /api/auth/login` checks it once (same hashes and MD5 → bcrypt
+upgrade as before) and answers a signed token (JWT, HS256) that the browser sends as `Authorization: Bearer …`:
+
+- it lasts an hour (`token-idle`); the application renews it (`POST /api/auth/refresh`) after calls made while the
+  user works, never beyond eight hours after the login (`token-max`). An hour without activity, or the eighth hour,
+  ends the session and the login page says so;
+- `POST /api/auth/logout` ends the session on the server: its tokens are refused afterwards. A password change or a
+  deleted user ends their sessions too; rights are read from the database on each call, so a change applies at once;
+- after five failed logins for one user name within 15 minutes, logins of that name wait five minutes (429);
+- the token holds the user name, a session id, the login time and a fingerprint of the password hash, never rights;
+- ended sessions are kept in memory, and without `token-secret` the signing key is random: a restart ends every
+  session. Set `LEXORA_SECURITY_TOKEN_SECRET` to keep sessions across restarts.
+
+HTTP Basic stays accepted for scripts and curl while `lexora.security.basic-auth` is true; set it to `false` in
+production when no script needs it.
 
 Example:
 

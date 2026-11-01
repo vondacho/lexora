@@ -5,6 +5,7 @@ export const loginFr = {
   submit: 'Se connecter',
   busy: 'Connexion…',
   badCredentials: 'Nom d’utilisateur ou mot de passe incorrect.',
+  expired: 'Votre session a pris fin. Reconnectez-vous pour continuer.',
 };
 
 export const loginEn: typeof loginFr = {
@@ -14,4 +15,5 @@ export const loginEn: typeof loginFr = {
   submit: 'Log in',
   busy: 'Logging in…',
   badCredentials: 'Wrong user name or password.',
+  expired: 'Your session has ended. Log in again to go on.',
 };

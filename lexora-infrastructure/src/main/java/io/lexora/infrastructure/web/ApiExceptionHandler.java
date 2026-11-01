@@ -4,9 +4,11 @@ import io.lexora.application.common.NotFoundException;
 import io.lexora.domain.shared.DomainException;
 import io.lexora.domain.shared.ErrorCode;
 import jakarta.validation.ConstraintViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -34,9 +36,20 @@ class ApiExceptionHandler {
         return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage(), ErrorCode.NOT_FOUND, params);
     }
 
+    /** Business rules answer 422; the login's codes answer as HTTP expects (401, 429 with Retry-After). */
     @ExceptionHandler(DomainException.class)
-    ProblemDetail businessRule(DomainException e) {
-        return problem(HttpStatusCode.valueOf(422), "Business rule violated", e.getMessage(), e.code(), e.params());
+    ResponseEntity<ProblemDetail> businessRule(DomainException e) {
+        return switch (e.code()) {
+            case BAD_CREDENTIALS -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(problem(HttpStatus.UNAUTHORIZED, "Unauthorized", e.getMessage(), e.code(), e.params()));
+            case TOO_MANY_ATTEMPTS -> ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.params().get("retryAfterSeconds")))
+                    .body(problem(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts", e.getMessage(), e.code(),
+                            e.params()));
+            default -> ResponseEntity.unprocessableContent()
+                    .body(problem(HttpStatusCode.valueOf(422), "Business rule violated", e.getMessage(), e.code(),
+                            e.params()));
+        };
     }
 
     @ExceptionHandler(AccessDeniedException.class)

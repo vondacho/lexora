@@ -14,7 +14,9 @@
       <input id="password" name="password" type="password" class="input" autocomplete="current-password" required [(ngModel)]="password" />
     </div>
     @if (error(); as e) {
-      <p class="problem" role="alert">{{ e === 'credentials' ? t().login.badCredentials : t().common.serverDown }}</p>
+      <p class="problem" role="alert">{{ e }}</p>
+    } @else if (fin() === 'session') {
+      <p class="notice" role="status">{{ t().login.expired }}</p>
     }
     <button type="submit" class="btn btn-primary" [disabled]="busy()">
       {{ busy() ? t().login.busy : t().login.submit }}

@@ -11,7 +11,10 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import io.lexora.infrastructure.security.token.TokenAuthenticationConverter;
+import io.lexora.infrastructure.security.token.TokenService;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -20,7 +23,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.List;
 
 /**
- * Stateless HTTP Basic authentication for the REST API. Fine-grained access follows the legacy page grants
+ * Stateless authentication of the REST API: tokens for the web application, HTTP Basic for scripts.
+ * Fine-grained access follows the legacy page grants
  * through {@code @PreAuthorize} on the controllers.
  */
 @Configuration(proxyBeanMethods = false)
@@ -41,15 +45,31 @@ class SecurityConfiguration {
         return http.build();
     }
 
+    /**
+     * Stateless: the web application sends a token ({@code Authorization: Bearer}, see TokenService); scripts may
+     * send HTTP Basic credentials while {@code lexora.security.basic-auth} is on. No cookie is used, so there is no
+     * CSRF to guard against.
+     */
     @Bean
-    SecurityFilterChain apiSecurity(HttpSecurity http) throws Exception {
+    SecurityFilterChain apiSecurity(HttpSecurity http, SecurityProperties properties, TokenService tokens,
+                                    UserDetailsService users) throws Exception {
+        ProblemEntryPoint entryPoint = new ProblemEntryPoint(properties.basicAuth());
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .httpBasic(Customizer.withDefaults())
+                .oauth2ResourceServer(server -> server
+                        .jwt(jwt -> jwt.decoder(tokens.decoder())
+                                .jwtAuthenticationConverter(new TokenAuthenticationConverter(users)))
+                        .authenticationEntryPoint(entryPoint))
+                .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPoint));
+        if (properties.basicAuth()) {
+            http.httpBasic(basic -> basic.authenticationEntryPoint(entryPoint));
+        }
+        http
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers("/actuator/health/**", "/openapi/**", "/scalar", "/scalar/**").permitAll()
                         // the brand is shown by the login page
                         .requestMatchers(HttpMethod.GET, "/api/branding", "/api/branding/**").permitAll()
