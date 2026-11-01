@@ -1,0 +1,3 @@
+# deployment secrets and local data
+.env
+backups/
