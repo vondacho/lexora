@@ -1,0 +1,18 @@
+# Office payments with a three-digit year in one of their dates (production data of July 2023), corrected as decided
+# on 2026-11-01: 0213 is 2013, 0217 is 2017, 0222 is 2022, and 0208 and 0209 are 2018 and 2019 as their entry dates
+# show. In each case the wrong date takes the other date of the payment, which has the same day and month.
+databaseChangeLog:
+  - changeSet:
+      id: 0010-expense-dates-short-years
+      author: lexora
+      changes:
+        - sql:
+            comment: Paid dates 0213, 0208 and 0209
+            sql: >-
+              UPDATE book_payments SET pay_payed_date = pay_date
+              WHERE pay_id IN (4931, 5994, 6005) AND pay_payed_date < '1000-01-01' AND pay_date >= '2013-01-01'
+        - sql:
+            comment: Entry dates 0217 and 0222
+            sql: >-
+              UPDATE book_payments SET pay_date = pay_payed_date
+              WHERE pay_id IN (5412, 6697) AND pay_date < '1000-01-01' AND pay_payed_date >= '2017-01-01'

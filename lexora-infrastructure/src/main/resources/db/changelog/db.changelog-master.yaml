@@ -28,3 +28,6 @@ databaseChangeLog:
   - include:
       file: changes/0009-expense-dates-mistyped.yaml
       relativeToChangelogFile: true
+  - include:
+      file: changes/0010-expense-dates-short-years.yaml
+      relativeToChangelogFile: true

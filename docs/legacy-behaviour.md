@@ -75,11 +75,11 @@ Data that Lexora could not read, corrected by Liquibase change 0008:
 - 25 folders of type 0 (none): the debtors overview failed. They hold invoices and no books: set to invoicing.
 - 1 session without date: its folder's sessions failed to load. It takes the date of its invoice.
 
-Data to correct by hand (Lexora shows it as PHP did):
+Data with mistakes:
 
-- 9 office payments with a mistyped year in one of their two dates. Four paid dates are corrected by Liquibase
-  change 0009 (decided 2026-11-01): 2103 is 2013 (3 payments) and 3017 is 2017 (1), each taking its entry date. Five
-  remain, with years 0208, 0209, 0213, 0217 and 0222 in one of their dates.
+- 9 office payments with a mistyped year in one of their two dates, corrected (decided 2026-11-01), each taking its
+  other date: Liquibase change 0009 for 2103 → 2013 (3 payments) and 3017 → 2017 (1), change 0010 for 0213 → 2013,
+  0217 → 2017, 0222 → 2022, 0208 → 2018 and 0209 → 2019.
 - 53 documents (22 invoices, 31 requests; 10 still open) dated before the mandate of every client of their folder
   ("actif depuis" later than the document): they cannot be printed nor reminded, as in PHP, until the mandate dates
   are corrected.
