@@ -1,0 +1,68 @@
+import { Given, Then, When } from '@cucumber/cucumber';
+import { Ensure, equals, isPresent, not, includes, matches } from '@serenity-js/assertions';
+import { type Actor, actorInTheSpotlight, notes } from '@serenity-js/core';
+import { GetRequest, LastResponse, Send } from '@serenity-js/rest';
+import { isVisible, Navigate, Text } from '@serenity-js/web';
+import { DEMO } from '../support/actors';
+import { BrowserStorage, CurrentPath, SessionToken } from '../screenplay/questions/browser';
+import { LogIn, LogOut } from '../screenplay/tasks/session';
+import type { OfficeNotes } from '../screenplay/tasks/notes';
+import { LoginForm } from '../screenplay/ui/login';
+import { Shell } from '../screenplay/ui/shell';
+
+Given('{actor} is logged in', (actor: Actor) => actor.attemptsTo(LogIn.fromTheStartAs(DEMO.username, DEMO.password)));
+
+When('{actor} logs in as {string} with the password {string}', async (actor: Actor, username: string, password: string) => {
+  if (!(await actor.answer(CurrentPath())).startsWith('/connexion')) {
+    await actor.attemptsTo(Navigate.to('/connexion'));
+  }
+  await actor.attemptsTo(LogIn.as(username, password));
+});
+
+When('{actor} opens {string} without being logged in', (actor: Actor, path: string) => actor.attemptsTo(Navigate.to(path)));
+
+Then('{actor} sees the error {string}', (actor: Actor, message: string) =>
+  actor.attemptsTo(Ensure.eventually(Text.of(LoginForm.error()), equals(message))),
+);
+
+Then('{actor} is on {string}', (actor: Actor, path: string) =>
+  actor.attemptsTo(Ensure.eventually(CurrentPath(), matches(new RegExp(`^${path.replace(/[?]/g, '\\?')}($|\\?)`)))),
+);
+
+Then('the browser keeps a token but no password', () =>
+  actorInTheSpotlight().attemptsTo(
+    Ensure.that(BrowserStorage(), includes('token')),
+    Ensure.that(BrowserStorage(), not(matches(/password|basic/i))),
+  ),
+);
+
+When('{actor} reloads the page', (actor: Actor) => actor.attemptsTo(Navigate.reloadPage()));
+
+Then('{actor} can log out', (actor: Actor) => actor.attemptsTo(Ensure.eventually(Shell.logout(), isVisible())));
+
+Then('{actor} can log out with the button {string}', (actor: Actor, label: string) =>
+  actor.attemptsTo(Ensure.eventually(Shell.logout(label), isVisible())),
+);
+
+Given('{actor} notes her session token', (actor: Actor) =>
+  actor.attemptsTo(
+    notes<OfficeNotes>().set('sessionToken', SessionToken()),
+    Send.a(GetRequest.to('/api/me').using({ headers: { Authorization: bearer(actor) } })),
+    Ensure.that(LastResponse.status(), equals(200)),
+  ),
+);
+
+When('{actor} logs out', (actor: Actor) => actor.attemptsTo(LogOut()));
+
+Then('the server refuses the noted token', () => {
+  const actor = actorInTheSpotlight();
+  return actor.attemptsTo(
+    Send.a(GetRequest.to('/api/me').using({ headers: { Authorization: bearer(actor) } })),
+    Ensure.that(LastResponse.status(), equals(401)),
+    Ensure.that(LoginForm.username(), isPresent()),
+  );
+});
+
+function bearer(actor: Actor) {
+  return notes<OfficeNotes>().get('sessionToken').as((token) => `Bearer ${token}`);
+}

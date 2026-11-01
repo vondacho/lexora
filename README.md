@@ -79,7 +79,7 @@ Cucumber runs them in `mvn verify` against the REST API, in the same Spring cont
 (`AcceptanceTest`; steps in `io.lexora.infrastructure.acceptance`). Each scenario opens its own folder. The report is
 `lexora-infrastructure/target/cucumber/backend.html`.
 
-End-to-end tests drive the built jar in Chrome: `cd lexora-frontend && npm run e2e` after `mvn package -DskipTests`
+End-to-end scenarios (Cucumber.js, Serenity/JS Screenplay, Playwright) drive the built jar in Chrome: `cd lexora-frontend && npm run e2e` after `mvn package -DskipTests`
 (see [the front end's README](lexora-frontend/README.md#end-to-end-tests)).
 
 ## Run locally (H2)
