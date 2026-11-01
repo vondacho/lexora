@@ -22,6 +22,8 @@ import jakarta.transaction.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /** Requesting provisions from the customers of a folder and following their payment. */
 @Transactional
@@ -97,20 +99,19 @@ public class AdvanceRequestUseCases {
      * @param invoiced null for all, otherwise only the requests whose advances were all invoiced (true) or not
      */
     public List<AdvanceRequestSituation> listRequests(FolderId folderId, Boolean paid, Boolean invoiced) {
-        return requests.findByFolder(folderId).stream()
-                .map(this::situationOf)
+        return situationsOf(requests.findByFolder(folderId)).stream()
                 .filter(s -> paid == null || s.request().isPaid() == paid)
                 .filter(s -> invoiced == null || s.isInvoiced() == invoiced)
                 .toList();
     }
 
     public List<AdvanceRequestSituation> listOpenRequests() {
-        return requests.findOpen().stream().map(this::situationOf).toList();
+        return situationsOf(requests.findOpen());
     }
 
     /** Paid or settled requests, most recently paid first. */
     public List<AdvanceRequestSituation> listPaidRequests() {
-        return requests.findPaid().stream().map(this::situationOf).toList();
+        return situationsOf(requests.findPaid());
     }
 
     public AdvanceRequestSituation settleRequest(AdvanceRequestId id, LocalDate on) {
@@ -143,6 +144,15 @@ public class AdvanceRequestUseCases {
 
     private AdvanceRequestSituation situationOf(AdvanceRequest request) {
         return new AdvanceRequestSituation(request, advances.findByRequest(request.id()));
+    }
+
+    /** The situations of many requests, with their advances read in one go. */
+    private List<AdvanceRequestSituation> situationsOf(List<AdvanceRequest> list) {
+        Map<AdvanceRequestId, List<Advance>> byRequest = advances.findByRequests(list.stream().map(AdvanceRequest::id).toList())
+                .stream().collect(Collectors.groupingBy(Advance::requestId));
+        return list.stream()
+                .map(r -> new AdvanceRequestSituation(r, byRequest.getOrDefault(r.id(), List.of())))
+                .toList();
     }
 
     private Money openHonorariesSum(FolderId folderId) {

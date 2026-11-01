@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 public interface AdvanceJpaRepository extends JpaRepository<AdvanceEntity, Integer> {
@@ -14,6 +15,8 @@ public interface AdvanceJpaRepository extends JpaRepository<AdvanceEntity, Integ
     List<AdvanceEntity> findByFolderIdAndInvoiceIdIsNullOrderByDateDescIdDesc(Integer folderId);
 
     List<AdvanceEntity> findByRequestIdOrderByDateAscIdAsc(Integer requestId);
+
+    List<AdvanceEntity> findByRequestIdInOrderByDateAscIdAsc(Collection<Integer> requestIds);
 
     List<AdvanceEntity> findByInvoiceIdOrderByIdAsc(Integer invoiceId);
 

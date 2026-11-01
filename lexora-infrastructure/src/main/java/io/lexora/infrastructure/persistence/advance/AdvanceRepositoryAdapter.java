@@ -15,6 +15,8 @@ import io.lexora.domain.ticket.TicketId;
 import org.springframework.stereotype.Repository;
 
 import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -54,6 +56,17 @@ class AdvanceRepositoryAdapter implements AdvanceRepository {
     @Override
     public List<Advance> findByRequest(AdvanceRequestId requestId) {
         return toDomain(jpa.findByRequestIdOrderByDateAscIdAsc(toInt(requestId.value())));
+    }
+
+    @Override
+    public List<Advance> findByRequests(Collection<AdvanceRequestId> requestIds) {
+        List<Integer> ids = requestIds.stream().map(id -> toInt(id.value())).toList();
+        List<Advance> found = new ArrayList<>();
+        // in slices, to keep the IN lists of the query short
+        for (int from = 0; from < ids.size(); from += 500) {
+            found.addAll(toDomain(jpa.findByRequestIdInOrderByDateAscIdAsc(ids.subList(from, Math.min(ids.size(), from + 500)))));
+        }
+        return found;
     }
 
     @Override

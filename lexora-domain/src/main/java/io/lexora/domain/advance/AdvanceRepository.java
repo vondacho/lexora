@@ -7,6 +7,7 @@ import io.lexora.domain.shared.Money;
 import io.lexora.domain.shared.Period;
 import io.lexora.domain.ticket.TicketId;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -21,6 +22,9 @@ public interface AdvanceRepository {
     List<Advance> findNotInvoicedByFolder(FolderId folderId);
 
     List<Advance> findByRequest(AdvanceRequestId requestId);
+
+    /** Advances of several requests at once, oldest first. */
+    List<Advance> findByRequests(Collection<AdvanceRequestId> requestIds);
 
     List<Advance> findByInvoice(InvoiceId invoiceId);
 
