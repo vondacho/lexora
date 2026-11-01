@@ -34,6 +34,8 @@ interface Action {
   label: string;
   /** Asks for a second click before running. */
   confirm?: string;
+  /** Shown while the second click is awaited: what the action will do. */
+  note?: string;
   danger?: boolean;
   run: () => Observable<unknown>;
   /** Item to select once the folder is reloaded (e.g. the new reminder). */
@@ -99,14 +101,20 @@ interface Printable {
         </div>
       }
 
-      @if (actions().length) {
+      @if (editable() || actions().length) {
         <div class="actions">
+          @if (editable()) {
+            <button type="button" class="btn" [disabled]="busy()" (click)="edit.emit()">{{ tx().folder.detail.edit }}</button>
+          }
           @for (a of actions(); track a.id) {
             <button type="button" class="btn" [class.btn-warn]="a.danger" [disabled]="busy()" (click)="runAction(a)">
               {{ confirming() === a.id ? a.confirm : a.label }}
             </button>
           }
         </div>
+      }
+      @if (confirmNote(); as note) {
+        <p class="note warn-note" role="status">{{ note }}</p>
       }
       @if (error(); as message) {
         <p class="problem" role="alert">{{ message }}</p>
@@ -119,6 +127,7 @@ interface Printable {
     .kind { font-size: 12px; }
     .print { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
     .check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .warn-note { margin: 0; color: var(--warn-ink); }
   `,
 })
 export class ItemDetail {
@@ -135,6 +144,8 @@ export class ItemDetail {
   /** Something changed: reload the folder, then select this key (null: clear the selection). */
   readonly changed = output<string | null>();
   readonly closed = output<void>();
+  /** Open the editor of this item. */
+  readonly edit = output<void>();
 
   protected readonly busy = signal(false);
   protected readonly printing = signal(false);
@@ -307,6 +318,29 @@ export class ItemDetail {
     const can = (grant: string) => this.auth.hasGrant('invoicing:' + grant);
     const t = texts().folder.detail;
     const list: Action[] = [];
+    if (ref.kind === 'invoice' || ref.kind === 'request') {
+      const invoice = ref.kind === 'invoice';
+      const doc = invoice ? this.invoice() : this.request();
+      if (doc && can(invoice ? 'invoice_modify' : 'request_modify')) {
+        if (doc.paid) {
+          list.push({
+            id: 'reopen',
+            label: t.reopen,
+            confirm: t.confirmReopen,
+            run: () => (invoice ? this.invoices.reopenInvoice({ id: ref.id }) : this.requests.reopenAdvanceRequest({ id: ref.id })),
+          });
+        }
+        list.push({
+          id: 'delete-doc',
+          label: invoice ? t.deleteInvoice : t.deleteRequest,
+          confirm: t.confirmDelete,
+          note: invoice ? t.deleteInvoiceNote : t.deleteRequestNote,
+          danger: true,
+          run: () => (invoice ? this.invoices.deleteInvoice({ id: ref.id }) : this.requests.deleteAdvanceRequest({ id: ref.id })),
+          next: () => null,
+        });
+      }
+    }
     if (ref.kind === 'honorary') {
       const h = this.data().honoraries.find((x) => x.id === ref.id);
       if (h && h.invoiceId == null && can('honorary_modify')) {
@@ -361,6 +395,19 @@ export class ItemDetail {
     }
     return list;
   });
+
+  /** Sessions not yet invoiced, invoices and requests can be corrected. */
+  protected readonly editable = computed(() => {
+    const ref = this.item().ref;
+    const can = (grant: string) => this.auth.hasGrant('invoicing:' + grant);
+    if (ref.kind === 'honorary') {
+      const h = this.data().honoraries.find((x) => x.id === ref.id);
+      return !!h && h.invoiceId == null && can('honorary_modify');
+    }
+    return (ref.kind === 'invoice' && !!this.invoice() && can('invoice_modify')) || (ref.kind === 'request' && !!this.request() && can('request_modify'));
+  });
+
+  protected readonly confirmNote = computed(() => this.actions().find((a) => a.id === this.confirming())?.note ?? null);
 
   constructor() {
     // another item: forget the half-done confirmation and the last error

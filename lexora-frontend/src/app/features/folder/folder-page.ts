@@ -11,17 +11,18 @@ import { FolderEditor } from './folder-editor';
 import { FolderStore } from './folder-store';
 import { InvoiceComposer } from './invoice-composer';
 import { ItemDetail } from './item-detail';
+import { ItemEditor } from './item-editor';
 import { PaymentComposer } from './payment-composer';
 import { RequestComposer } from './request-composer';
 import { Timeline } from './timeline';
 import { buildTimeline, folderFigures, TimelineItem } from './timeline.model';
 
-type Panel = 'invoice' | 'request' | 'payment' | 'folder' | 'customer';
+type Panel = 'invoice' | 'request' | 'payment' | 'folder' | 'customer' | 'edit';
 
 /** A folder: its timeline, what is owed, and the actions of the mockup. */
 @Component({
   selector: 'lx-folder-page',
-  imports: [RouterLink, ChfPipe, SwissDatePipe, Timeline, InvoiceComposer, RequestComposer, PaymentComposer, ItemDetail, CustomersPanel, FolderEditor, CustomerEditor],
+  imports: [RouterLink, ChfPipe, SwissDatePipe, Timeline, InvoiceComposer, RequestComposer, PaymentComposer, ItemDetail, ItemEditor, CustomersPanel, FolderEditor, CustomerEditor],
   providers: [FolderStore],
   templateUrl: './folder-page.html',
   styleUrl: './folder-page.css',
@@ -103,6 +104,13 @@ export class FolderPage {
     this.notice.set(null);
     this.selectedKey.set(null);
     this.panel.set(panel);
+    this.revealSide();
+  }
+
+  /** The selected item stays selected: closing the editor shows its detail again. */
+  protected editItem(): void {
+    this.notice.set(null);
+    this.panel.set('edit');
     this.revealSide();
   }
 

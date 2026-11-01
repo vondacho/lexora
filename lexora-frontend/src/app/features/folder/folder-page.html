@@ -121,6 +121,11 @@
             @case ('folder') {
               <lx-folder-editor [folder]="d.folder" [canDelete]="can.folder" (saved)="afterChange(null, tx().folder.page.folderSaved)" (deleted)="folderDeleted()" (closed)="panel.set(null)" />
             }
+            @case ('edit') {
+              @if (selected(); as item) {
+                <lx-item-editor [data]="d" [item]="item" (saved)="afterChange($event.key, $event.notice)" (closed)="panel.set(null)" />
+              }
+            }
             @case ('customer') {
               <lx-customer-editor
                 [folderId]="d.folder.id"
@@ -133,7 +138,7 @@
             }
           }
           @if (!panel() && selected(); as item) {
-            <lx-item-detail [data]="d" [item]="item" (changed)="afterChange($event)" (closed)="selectedKey.set(null)" />
+            <lx-item-detail [data]="d" [item]="item" (changed)="afterChange($event)" (closed)="selectedKey.set(null)" (edit)="editItem()" />
           }
           @if (figures(); as f) {
             <lx-customers-panel [dues]="f.dues" [canAdd]="can.customerCreate" [canEdit]="can.customerModify" (add)="editCustomer(null)" (edit)="editCustomer($event)" />
