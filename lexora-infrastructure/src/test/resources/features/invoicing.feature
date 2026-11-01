@@ -52,6 +52,22 @@ Feature: Invoicing
     When the office deletes the invoice
     Then the folder has CHF 200.00 to invoice
 
+  Scenario: An invoice shared by two clients, reminded, paid and cancelled
+    Given the folder has a second client Paul Dupont
+    And a session of 90 minutes at CHF 200.00 an hour with CHF 12.50 of expenses
+    And Anne Dupont paid an advance of CHF 100.00
+    When the office issues an invoice with 7.7 % VAT, shared CHF 118.27 by Anne Dupont and CHF 118.23 by Paul Dupont
+    Then the invoice amounts to CHF 236.50
+    And Anne Dupont's share is CHF 118.25
+    And the invoice is due on 2026-06-01
+    And the invoice is among the open debts
+    When Anne Dupont pays CHF 236.00 on the invoice
+    Then the invoice is paid
+    When the office cancels that payment
+    Then the invoice is not paid
+    When the office sends a reminder on 2026-06-10
+    Then the reminder is number 1 and claims CHF 236.50
+
   Scenario: There is nothing to invoice in a folder without open session nor advance
     When the office issues an invoice with 0 % VAT
     Then it is refused because there is nothing to invoice

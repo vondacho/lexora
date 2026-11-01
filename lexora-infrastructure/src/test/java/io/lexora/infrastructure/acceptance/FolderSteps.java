@@ -6,6 +6,7 @@ import io.cucumber.java.en.When;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static io.lexora.infrastructure.acceptance.OfficeApi.amount;
 import static io.lexora.infrastructure.acceptance.OfficeApi.id;
@@ -28,6 +29,33 @@ public class FolderSteps {
         assertThat(opened.getStatus()).as(OfficeApi.body(opened)).isEqualTo(201);
         api.folderId(id(opened, "$.folder.id"));
         api.client(client, id(opened, "$.firstCustomer.id"));
+    }
+
+    @Given("the folder has a second client {client}")
+    public void aSecondClient(String client) {
+        String[] names = client.split(" ", 2);
+        MockHttpServletResponse added = api.post("/api/folders/" + api.folderId() + "/customers", """
+                {"firstName": "%s", "lastName": "%s"}""".formatted(names[0], names[1]));
+        assertThat(added.getStatus()).as(OfficeApi.body(added)).isEqualTo(201);
+        api.client(client, id(added, "$.id"));
+    }
+
+    @When("the office removes the client {client}")
+    public void theOfficeRemovesTheClient(String client) {
+        api.delete("/api/customers/" + api.client(client));
+    }
+
+    @Then("the folder has {int} client(s)")
+    public void theFolderHasClients(int count) {
+        assertThat(OfficeApi.<List<?>>read(api.get("/api/folders/" + api.folderId() + "/customers"), "$")).hasSize(count);
+    }
+
+    @Given("a folder {string} handled by {string}")
+    public void aFolderHandledBy(String name, String handledBy) {
+        MockHttpServletResponse opened = api.post("/api/folders", """
+                {"folder": {"type": "INVOICING", "name": "%s", "handledBy": "%s"}}""".formatted(name, handledBy));
+        assertThat(opened.getStatus()).as(OfficeApi.body(opened)).isEqualTo(201);
+        api.folderId(id(opened, "$.folder.id"));
     }
 
     @Then("the folder has {amount} to invoice")
