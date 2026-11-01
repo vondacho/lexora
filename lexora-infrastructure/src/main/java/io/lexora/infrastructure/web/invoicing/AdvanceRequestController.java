@@ -1,6 +1,7 @@
 package io.lexora.infrastructure.web.invoicing;
 
 import io.lexora.application.advance.AdvanceRequestDraft;
+import io.lexora.application.advance.AdvanceRequestSituation;
 import io.lexora.application.advance.AdvanceRequestUseCases;
 import io.lexora.domain.advance.AdvanceRequestId;
 import io.lexora.domain.billing.RecallId;
@@ -51,9 +52,14 @@ class AdvanceRequestController implements AdvanceRequestsApi {
     }
 
     @Override
-    @PreAuthorize(Permissions.DEBTORS_OPEN)
-    public List<AdvanceRequestDto> listOpenAdvanceRequests() {
-        return Json.map(requests.listOpenRequests(), InvoicingMapper::toDto);
+    @PreAuthorize("hasAnyAuthority('invoicing:debtors_open', 'invoicing:debtors_payed')")
+    public List<AdvanceRequestDto> listAdvanceRequestsByStatus(String status) {
+        List<AdvanceRequestSituation> found = switch (status == null ? "open" : status) {
+            case "open" -> requests.listOpenRequests();
+            case "paid" -> requests.listPaidRequests();
+            default -> throw new IllegalArgumentException("status must be 'open' or 'paid'");
+        };
+        return Json.map(found, InvoicingMapper::toDto);
     }
 
     @Override

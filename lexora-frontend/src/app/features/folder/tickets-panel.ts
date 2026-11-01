@@ -7,7 +7,29 @@ import { AuthService } from '../../core/auth.service';
 import { texts } from '../../i18n/i18n';
 import { problemMessage } from '../../shared/problem';
 import { loadable, Loadable } from '../home/home.model';
+import { formatChf, formatDate } from '../../shared/format';
 import { customerName, FolderData, invoiceRef, requestRef } from './timeline.model';
+
+/** A payment or an advance received with a slip. */
+export interface SlipUse {
+  /** Its element in the timeline: fp<payment id> or a<advance id>. */
+  key: string;
+  date?: string;
+  amount?: number;
+  /** F-12 or P-7, null for a spontaneous advance. */
+  document: string | null;
+}
+
+/** What was received with the slip: payments of invoices and advances, oldest first. */
+export function slipUses(data: FolderData, ticketId: number): SlipUse[] {
+  const payments = data.invoices.flatMap((inv) =>
+    (inv.payments ?? []).filter((p) => p.ticketId === ticketId).map((p) => ({ key: 'fp' + p.id, date: p.date, amount: p.amount, document: invoiceRef(inv.id) })),
+  );
+  const advances = data.advances
+    .filter((a) => a.ticketId === ticketId)
+    .map((a) => ({ key: 'a' + a.id, date: a.date, amount: a.amount, document: a.requestId ? requestRef(a.requestId) : null }));
+  return [...payments, ...advances].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.key.localeCompare(b.key));
+}
 
 /** QR reference by groups of five, as printed on the slips. */
 export function groupedReference(number: string | undefined): string {
@@ -69,6 +91,18 @@ export function groupedReference(number: string | undefined): string {
                   <span class="pill">{{ tx().folder.tickets.used }}</span>
                 }
               </span>
+              @let received = uses(t);
+              @if (received.length) {
+                <ul class="uses" [attr.aria-label]="tx().folder.tickets.receivedWith">
+                  @for (u of received; track u.key) {
+                    <li>
+                      <button type="button" class="link" (click)="selectKey.emit(u.key)">
+                        {{ tx().folder.tickets.received(formatDate(u.date), formatChf(u.amount), u.document) }}
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
               @if (editing() !== t.id) {
                 <span class="actions">
                   @if (can.renumber) {
@@ -136,6 +170,7 @@ export function groupedReference(number: string | undefined): string {
     .link { padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; font-size: 12px; }
     .link.danger { color: var(--danger); }
     .pill.neutral { background: var(--ground); color: var(--muted); }
+    .uses { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
     .inline { display: flex; flex-wrap: wrap; gap: 6px; }
     .inline .input { flex: 1 1 180px; min-width: 0; }
     .register { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
@@ -158,6 +193,8 @@ export class TicketsPanel {
   protected readonly invoiceRef = invoiceRef;
   protected readonly requestRef = requestRef;
   protected readonly grouped = groupedReference;
+  protected readonly formatChf = formatChf;
+  protected readonly formatDate = formatDate;
   protected readonly can = {
     list: this.auth.hasGrant('invoicing:folder_content'),
     renumber: this.auth.hasGrant('invoicing:invoice_modify'),
@@ -194,6 +231,10 @@ export class TicketsPanel {
   ]);
 
   protected name = customerName;
+
+  protected uses(t: Ticket): SlipUse[] {
+    return slipUses(this.data(), t.id);
+  }
 
   protected clientName(t: Ticket): string | null {
     const c = this.data().customers.find((x) => x.id === t.customerId);

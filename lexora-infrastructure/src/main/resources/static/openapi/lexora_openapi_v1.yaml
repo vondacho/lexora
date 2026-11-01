@@ -479,12 +479,17 @@ paths:
   /api/advance-requests:
     get:
       tags: [AdvanceRequests]
-      operationId: listOpenAdvanceRequests
-      summary: Unpaid advance requests
-      description: Grant `invoicing:debtors_open`.
+      operationId: listAdvanceRequestsByStatus
+      summary: Open or paid advance requests
+      description: Grant `invoicing:debtors_open` or `invoicing:debtors_payed`.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [open, paid], default: open }
       responses:
         '200':
-          description: Requests, oldest first
+          description: Open requests oldest first, or paid and settled requests most recently paid first
           content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AdvanceRequest' } } } }
         default: { $ref: '#/components/responses/Problem' }
   /api/advance-requests/{id}:

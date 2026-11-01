@@ -9,4 +9,6 @@ public interface AdvanceRequestJpaRepository extends JpaRepository<AdvanceReques
     List<AdvanceRequestEntity> findByFolderIdOrderByDateDescIdDesc(Integer folderId);
 
     List<AdvanceRequestEntity> findByPaidOnIsNullOrderByDateAscIdAsc();
+
+    List<AdvanceRequestEntity> findByPaidOnIsNotNullOrderByPaidOnDescIdDesc();
 }

@@ -108,6 +108,11 @@ public class AdvanceRequestUseCases {
         return requests.findOpen().stream().map(this::situationOf).toList();
     }
 
+    /** Paid or settled requests, most recently paid first. */
+    public List<AdvanceRequestSituation> listPaidRequests() {
+        return requests.findPaid().stream().map(this::situationOf).toList();
+    }
+
     public AdvanceRequestSituation settleRequest(AdvanceRequestId id, LocalDate on) {
         AdvanceRequest request = load(id);
         request.settleOn(on != null ? on : LocalDate.now(clock));

@@ -15,6 +15,9 @@ public interface AdvanceRequestRepository {
     /** Unpaid requests, oldest first. */
     List<AdvanceRequest> findOpen();
 
+    /** Paid or settled requests, most recently paid first. */
+    List<AdvanceRequest> findPaid();
+
     AdvanceRequest save(AdvanceRequest request);
 
     void delete(AdvanceRequestId id);

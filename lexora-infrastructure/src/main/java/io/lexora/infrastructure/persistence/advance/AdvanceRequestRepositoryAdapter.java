@@ -53,6 +53,13 @@ class AdvanceRequestRepositoryAdapter implements AdvanceRequestRepository {
     }
 
     @Override
+    public List<AdvanceRequest> findPaid() {
+        return jpa.findByPaidOnIsNotNullOrderByPaidOnDescIdDesc().stream()
+                .map(AdvanceRequestRepositoryAdapter::toDomain)
+                .toList();
+    }
+
+    @Override
     public AdvanceRequest save(AdvanceRequest request) {
         AdvanceRequestEntity e = request.id() == null
                 ? new AdvanceRequestEntity()

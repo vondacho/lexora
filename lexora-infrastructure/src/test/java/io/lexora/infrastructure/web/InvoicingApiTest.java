@@ -11,7 +11,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -117,6 +119,8 @@ class InvoicingApiTest {
         long requestId = id(call(post("/api/folders/" + folderId + "/advance-requests"), """
                 {"date": "2026-04-01", "delayDays": 10, "amount": 1000, "shares": [{"customerId": %d, "amount": 1000}]}"""
                 .formatted(luc)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        call(get("/api/advance-requests"), null).andExpect(jsonPath("$[*].id", hasItem((int) requestId)));
+        call(get("/api/advance-requests?status=paid"), null).andExpect(jsonPath("$[*].id", not(hasItem((int) requestId))));
 
         call(post("/api/folders/" + folderId + "/customers/" + luc + "/receipts"), """
                 {"requests": [{"documentId": %d, "date": "2026-04-05", "amount": 999.50}]}""".formatted(requestId))
@@ -125,6 +129,8 @@ class InvoicingApiTest {
                 .andExpect(jsonPath("$.paid").value(true))
                 .andExpect(jsonPath("$.paidSum").value(999.50))
                 .andExpect(jsonPath("$.advances", hasSize(1)));
+        call(get("/api/advance-requests?status=open"), null).andExpect(jsonPath("$[*].id", not(hasItem((int) requestId))));
+        call(get("/api/advance-requests?status=paid"), null).andExpect(jsonPath("$[*].id", hasItem((int) requestId)));
     }
 
     @Test
