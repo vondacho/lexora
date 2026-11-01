@@ -40,6 +40,13 @@ public class PaymentSteps {
         receiveAdvance(client, amount, null);
     }
 
+    @Given("{client} paid an advance of {amount} on {date}")
+    public void aSpontaneousAdvanceOn(String client, BigDecimal amount, LocalDate date) {
+        MockHttpServletResponse advance = api.post("/api/folders/" + api.folderId() + "/advances", """
+                {"customerId": %d, "date": "%s", "amount": %s, "cash": true}""".formatted(api.client(client), date, amount));
+        assertThat(advance.getStatus()).as(OfficeApi.body(advance)).isEqualTo(201);
+    }
+
     @Given("{client} paid {amount} on the request")
     @When("{client} pays {amount} on the request")
     public void anAdvanceOnTheRequest(String client, BigDecimal amount) {

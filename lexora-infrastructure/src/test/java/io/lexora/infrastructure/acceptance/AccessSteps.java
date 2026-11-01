@@ -54,6 +54,20 @@ public class AccessSteps {
         assertRefused("NOTHING_TO_INVOICE");
     }
 
+    @Then("it is refused because the client has a history")
+    public void refusedBecauseOfHistory() {
+        assertRefused("CUSTOMER_HAS_HISTORY");
+    }
+
+    @Then("it is refused because the period overlaps the one from {date} to {date}")
+    public void refusedBecauseOfOverlap(java.time.LocalDate from, java.time.LocalDate to) {
+        assertRefused("VAT_PERIOD_OVERLAP");
+        assertThat(OfficeApi.<String>read(api.last(), "$.params.from")).isEqualTo(from.toString());
+        assertThat(OfficeApi.<String>read(api.last(), "$.params.to")).isEqualTo(to.toString());
+        // the detail stays in English; the web application translates the code
+        assertThat(OfficeApi.<String>read(api.last(), "$.detail")).contains("periods cannot overlap");
+    }
+
     private void assertRefused(String code) {
         assertThat(api.last().getStatus()).as(api.lastBody()).isEqualTo(422);
         assertThat(OfficeApi.<String>read(api.last(), "$.code")).isEqualTo(code);

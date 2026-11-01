@@ -6,6 +6,8 @@ import io.cucumber.java.en.When;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
 
 import static io.lexora.infrastructure.acceptance.OfficeApi.amount;
 import static io.lexora.infrastructure.acceptance.OfficeApi.id;
@@ -56,6 +58,73 @@ public class InvoicingSteps {
     @When("the office issues an invoice with {bigdecimal} % VAT")
     public void theOfficeIssuesAnInvoice(BigDecimal taxRate) {
         issue(taxRate.toPlainString(), null);
+    }
+
+    @When("the office issues an invoice with {bigdecimal} % VAT, shared {amount} by {client} and {amount} by {client}")
+    public void theOfficeIssuesASharedInvoice(BigDecimal taxRate, BigDecimal first, String firstClient, BigDecimal second, String secondClient) {
+        invoice = api.post("/api/folders/" + api.folderId() + "/invoices", """
+                {"date": "%s", "delayDays": 30, "taxRatePercent": %s,
+                 "shares": [{"customerId": %d, "amount": %s}, {"customerId": %d, "amount": %s}]}"""
+                .formatted(INVOICE_DATE, taxRate.toPlainString(), api.client(firstClient), first, api.client(secondClient), second));
+        assertThat(invoice.getStatus()).as(OfficeApi.body(invoice)).isEqualTo(201);
+        api.invoiceId(id(invoice, "$.id"));
+    }
+
+    @Given("the office issued an invoice billed to {client}")
+    public void theOfficeIssuedAnInvoiceBilledTo(String client) {
+        invoice = api.post("/api/folders/" + api.folderId() + "/invoices", """
+                {"date": "%s", "delayDays": 30, "shares": [{"customerId": %d, "amount": 200}]}""".formatted(INVOICE_DATE, api.client(client)));
+        assertThat(invoice.getStatus()).as(OfficeApi.body(invoice)).isEqualTo(201);
+        api.invoiceId(id(invoice, "$.id"));
+    }
+
+    @Then("{client}'s share is {amount}")
+    public void theShareOf(String client, BigDecimal share) {
+        List<Object> shares = OfficeApi.read(invoice, "$.shares[?(@.customerId == " + api.client(client) + ")].amount");
+        assertThat(new BigDecimal(shares.getFirst().toString())).isEqualByComparingTo(share);
+    }
+
+    @Then("the invoice is due on {date}")
+    public void theInvoiceIsDueOn(LocalDate date) {
+        assertThat(OfficeApi.<String>read(invoice, "$.dueDate")).isEqualTo(date.toString());
+    }
+
+    @Then("the invoice is among the open debts")
+    public void amongTheOpenDebts() {
+        assertThat(OfficeApi.<List<Integer>>read(api.get("/api/debtors/overview"), "$.openInvoices[*].documentId"))
+                .contains(api.invoiceId().intValue());
+    }
+
+    @When("{client} pays {amount} on the invoice")
+    public void paysOnTheInvoice(String client, BigDecimal amount) {
+        MockHttpServletResponse receipt = api.post("/api/folders/" + api.folderId() + "/customers/" + api.client(client) + "/receipts", """
+                {"invoices": [{"documentId": %d, "date": "2026-05-15", "amount": %s}]}""".formatted(api.invoiceId(), amount));
+        assertThat(receipt.getStatus()).as(OfficeApi.body(receipt)).isEqualTo(200);
+    }
+
+    @When("the office cancels that payment")
+    public void theOfficeCancelsThatPayment() {
+        long paymentId = id(api.get("/api/invoices/" + api.invoiceId()), "$.payments[0].id");
+        MockHttpServletResponse cancelled = api.delete("/api/invoices/" + api.invoiceId() + "/payments/" + paymentId);
+        assertThat(cancelled.getStatus()).as(OfficeApi.body(cancelled)).isEqualTo(200);
+    }
+
+    @Then("the invoice is not paid")
+    public void theInvoiceIsNotPaid() {
+        assertThat(OfficeApi.<Boolean>read(api.get("/api/invoices/" + api.invoiceId()), "$.paid")).isFalse();
+    }
+
+    @When("the office sends a reminder on {date}")
+    public void theOfficeSendsAReminder(LocalDate date) {
+        invoice = api.post("/api/invoices/" + api.invoiceId() + "/recalls", """
+                {"date": "%s"}""".formatted(date));
+        assertThat(invoice.getStatus()).as(OfficeApi.body(invoice)).isIn(200, 201);
+    }
+
+    @Then("the reminder is number {int} and claims {amount}")
+    public void theReminderClaims(int degree, BigDecimal amount) {
+        assertThat(OfficeApi.<Integer>read(invoice, "$.recalls[-1].degree")).isEqualTo(degree);
+        assertThat(amount(invoice, "$.recalls[-1].amount")).isEqualByComparingTo(amount);
     }
 
     @When("the office issues an invoice with {bigdecimal} % VAT and a discount of {amount}")
