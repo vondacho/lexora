@@ -38,6 +38,18 @@ class FrontendTest {
     }
 
     @Test
+    void responses_carry_the_security_headers() throws Exception {
+        for (String path : new String[] {"/index.html", "/api/branding"}) {
+            mvc.perform(get(path))
+                    .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                    .andExpect(header().string("Referrer-Policy", "same-origin"));
+        }
+        // behind the proxy, which serves HTTPS (forwarded headers)
+        mvc.perform(get("/index.html").secure(true))
+                .andExpect(header().string("Strict-Transport-Security", containsString("max-age=31536000")));
+    }
+
+    @Test
     void a_screen_path_gets_the_application() throws Exception {
         for (String screen : new String[] {"/a-traiter", "/dossiers/2", "/utilisateurs"}) {
             mvc.perform(get(screen)).andExpect(status().isOk())
