@@ -16,6 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import io.lexora.infrastructure.security.token.TokenAuthenticationConverter;
 import io.lexora.infrastructure.security.token.TokenService;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -62,7 +63,10 @@ class SecurityConfiguration {
                         .jwt(jwt -> jwt.decoder(tokens.decoder())
                                 .jwtAuthenticationConverter(new TokenAuthenticationConverter(users)))
                         .authenticationEntryPoint(entryPoint))
-                .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPoint));
+                .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPoint))
+                // besides Spring Security's defaults (nosniff, HSTS over HTTPS, no caching of the API): links to other
+                // sites do not reveal the screen they were on, whatever proxy serves the application
+                .headers(headers -> headers.referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.SAME_ORIGIN)));
         if (properties.basicAuth()) {
             http.httpBasic(basic -> basic.authenticationEntryPoint(entryPoint));
         }
