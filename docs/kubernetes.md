@@ -1,33 +1,43 @@
 # Kubernetes
 
-Lexora runs in the namespace `lexora` of a Kubernetes cluster, at **https://lexora.example.ch**, on the
-cluster's PostgreSQL. The manifests are in `deploy/k8s/` (Kustomize, applied with `kubectl apply -k`):
+Lexora runs in the namespace `lexora` of a Kubernetes cluster, behind ingress-nginx and cert-manager, at the host name
+of `deploy/k8s/base/ingress.yaml` (`lexora.example.ch` on this page). The manifests are in `deploy/k8s/`
+(Kustomize, applied with `kubectl apply -k`). Pick the overlay of the database:
+
+| Overlay | Database | Backup |
+|---|---|---|
+| `deploy/k8s/postgresql` | The cluster's PostgreSQL (15 or newer), a database `lexora` created for it | `pg_dump`, `lexora-….dump` |
+| `deploy/k8s/mysql` | MySQL 8.4 run in the namespace (StatefulSet `lexora-mysql`, 10 Gi volume) | `mysqldump`, `lexora-….sql.gz` |
 
 | File | What |
 |---|---|
-| `namespace.yaml` | The namespace `lexora`, with the `restricted` pod security standard |
-| `settings.env` | Settings of the application (database URL, QR-bill account...), as the ConfigMap `lexora-settings` |
-| `files/` | Logo, favicon and document font, seen by the application under `/etc/lexora` (ConfigMap `lexora-files`) |
-| `deployment.yaml` | The application: one replica, replaced and not rolled, probes on Spring Boot's liveness and readiness |
-| `service.yaml`, `ingress.yaml` | Port 8080, published by ingress-nginx with a Let's Encrypt certificate (`letsencrypt-prod`) |
-| `networkpolicy.yaml` | Only ingress-nginx reaches the application |
-| `backup.yaml` | `pg_dump` every night at 02:30, kept 30 days on the volume `lexora-backups` |
-| `secret.example.yaml` | What the Secret `lexora-secrets` holds. It is created with kubectl, never committed |
-| `switch-over/` | For the switch-over day only: a temporary MySQL for the PHP data, and the import Job |
-| `tools/backup-shell.yaml` | A pod next to the backups, to list, copy and restore them |
+| `base/namespace.yaml` | The namespace `lexora`, with the `restricted` pod security standard |
+| `base/settings.env` | Settings of the application (QR-bill account...), as the ConfigMap `lexora-settings` |
+| `base/files/` | Logo, favicon and document font, seen by the application under `/etc/lexora` (ConfigMap `lexora-files`) |
+| `base/deployment.yaml` | The application: one replica, replaced and not rolled, probes on Spring Boot's liveness and readiness |
+| `base/service.yaml`, `base/ingress.yaml` | Port 8080, published by ingress-nginx with a Let's Encrypt certificate (`letsencrypt-prod`) |
+| `base/networkpolicy.yaml` | Only ingress-nginx reaches the application |
+| `<overlay>/kustomization.yaml` | The base, the image to deploy (`newTag`), and the database |
+| `<overlay>/database.env` | The database settings, merged into `lexora-settings` |
+| `<overlay>/backup.yaml` | A dump every night at 02:30, kept 30 days on the volume `lexora-backups` |
+| `<overlay>/secret.example.yaml` | What the Secret `lexora-secrets` holds. It is created with kubectl, never committed |
+| `<overlay>/tools/backup-shell.yaml` | A pod next to the backups, to list, copy and restore them |
+| `mysql/mysql.yaml` | MySQL: StatefulSet, Service, and a NetworkPolicy that lets only Lexora and its backups in |
+| `postgresql/switch-over/` | For the switch-over day only: a temporary MySQL for the PHP data, and the import Job |
 
 The image is `ghcr.io/vondacho/lexora`, pushed by CI for every commit of `main` whose tests pass (`image` job),
 tagged with the commit SHA and `latest`. Deploy a SHA, so that every rollout says which commit runs.
 
 Every command below runs on a workstation whose `kubectl` points to the cluster (`kubectl config use-context …`).
+`<overlay>` is `postgresql` or `mysql`.
 
 ## Install
 
 ### 1. Database
 
-Lexora gets its own role and database on the cluster's PostgreSQL (15 or newer). The database uses the ICU `fr-CH`
-collation, so names sort as in French (« Élise » before « Emile » and « Zurich »): the default `C` collation sorts accented
-letters after « z ».
+**PostgreSQL:** Lexora gets its own role and database on the cluster's PostgreSQL. The database uses the ICU `fr-CH`
+collation, so names sort as in French (« Élise » before « Emile » and « Zurich »). The default `C` collation would sort
+accented letters after « z ».
 
 ```bash
 kubectl get svc -A | grep -i postgres          # the service and namespace of PostgreSQL, e.g. postgresql / postgresql
@@ -41,8 +51,7 @@ CREATE DATABASE lexora OWNER lexora TEMPLATE template0 ENCODING 'UTF8'
   LOCALE_PROVIDER icu ICU_LOCALE 'fr-CH' LOCALE 'C';
 ```
 
-Liquibase creates the tables at the application's first start: the role needs nothing more than owning its database.
-Then set the service in `deploy/k8s/settings.env`:
+Then set the service in `deploy/k8s/postgresql/database.env`:
 
 ```
 LEXORA_DB_URL=jdbc:postgresql://<service>.<pg-namespace>.svc.cluster.local:5432/lexora
@@ -50,34 +59,47 @@ LEXORA_DB_URL=jdbc:postgresql://<service>.<pg-namespace>.svc.cluster.local:5432/
 
 If the PostgreSQL namespace restricts incoming traffic with NetworkPolicies, allow the namespace `lexora` on port 5432.
 
+**MySQL:** nothing to do. At its first start, the StatefulSet creates the database `lexora` and its user, with the
+passwords of the Secret (step 2). Its volume uses the cluster's default StorageClass (`kubectl get storageclass`).
+
+In both cases Liquibase creates the tables at the application's first start.
+
 ### 2. Settings and Secret
 
-- In `deploy/k8s/ingress.yaml`, replace `lexora.example.ch` with the real host name. This page uses it as the example.
-- In `deploy/k8s/settings.env`, fill in the QR-bill account (`LEXORA_QR_BILL_…`). Branding and documents take the variables of the README.
-- Files: put the logo or font in `deploy/k8s/files/`, list them under `lexora-files` in `kustomization.yaml`, and refer to them as `file:/etc/lexora/<name>`.
-- The image: in `deploy/k8s/kustomization.yaml` and `deploy/k8s/switch-over/kustomization.yaml`, set `newTag` to the SHA of the commit to deploy. Use a commit of `main` whose CI run is green (`gh run list --branch main`).
+- In `deploy/k8s/base/ingress.yaml`, replace `lexora.example.ch` with the real host name (three times).
+- In `deploy/k8s/base/settings.env`, fill in the QR-bill account (`LEXORA_QR_BILL_…`). Branding and documents take the variables of the README.
+- Files: put the logo or font in `deploy/k8s/base/files/`, list them under `lexora-files` in `base/kustomization.yaml`, and refer to them as `file:/etc/lexora/<name>`.
+- The image: in `deploy/k8s/<overlay>/kustomization.yaml` (and `postgresql/switch-over/kustomization.yaml`), set `newTag` to the SHA of the commit to deploy. Use a commit of `main` whose CI run is green (`gh run list --branch main`).
 - The package `ghcr.io/vondacho/lexora` is public (GitHub, Packages, Package settings): the cluster pulls it without credentials.
 
 ```bash
-kubectl apply -f deploy/k8s/namespace.yaml
+kubectl apply -f deploy/k8s/base/namespace.yaml
+# PostgreSQL
 kubectl -n lexora create secret generic lexora-secrets \
   --from-literal=LEXORA_DB_PASSWORD='<password of step 1>' \
   --from-literal=LEXORA_SECURITY_TOKEN_SECRET="$(openssl rand -hex 32)"
+# MySQL: the two passwords are set in MySQL at its first start
+kubectl -n lexora create secret generic lexora-secrets \
+  --from-literal=LEXORA_DB_PASSWORD="$(openssl rand -hex 24)" \
+  --from-literal=MYSQL_ROOT_PASSWORD="$(openssl rand -hex 24)" \
+  --from-literal=LEXORA_SECURITY_TOKEN_SECRET="$(openssl rand -hex 32)"
 ```
 
-The token secret signs the sessions: keep it as long as you want them to survive restarts. Changing it logs everyone out.
+The token secret signs the sessions: keep it as long as you want them to survive restarts. Changing it logs everyone
+out. The MySQL passwords are only read when MySQL creates its database: changing them in the Secret afterwards
+breaks the connection.
 
 ### 3. Apply
 
 ```bash
-kubectl kustomize deploy/k8s | less           # what will be applied
-kubectl apply -k deploy/k8s
+kubectl kustomize deploy/k8s/<overlay> | less          # what will be applied
+kubectl apply -k deploy/k8s/<overlay>
 kubectl -n lexora rollout status deployment/lexora --timeout=5m
 kubectl -n lexora logs deployment/lexora | grep -E 'ChangeSet|Started LexoraApplication'
 ```
 
 At its first start, the application creates the 26 tables in the empty database: the change sets run, then
-`Started LexoraApplication`.
+`Started LexoraApplication`. With MySQL it waits for `lexora-mysql-0` first, restarting meanwhile.
 
 ### 4. DNS and certificate
 
@@ -112,30 +134,51 @@ There are two ways to fill the new database:
 - **Start empty:** the database has no user. Create the first one. Its MD5 password becomes a bcrypt hash at its first login. Then give the other rights from « Utilisateurs »:
 
   ```bash
-  kubectl -n <pg-namespace> exec -it <pg-pod> -- psql -U lexora -d lexora -c "
-    INSERT INTO all_users (user_name, user_pswd, user_first_name, user_last_name, user_shortcut)
-    VALUES ('admin', md5('a long temporary password'), 'Admin', 'Lexora', 'adm');
-    INSERT INTO all_grants (gran_user_name, gran_module_name, gran_page_name) VALUES ('admin', 'admin', 'users');"
+  cat > first-user.sql <<'SQL'
+  INSERT INTO all_users (user_name, user_pswd, user_first_name, user_last_name, user_shortcut)
+  VALUES ('admin', md5('a long temporary password'), 'Admin', 'Lexora', 'adm');
+  INSERT INTO all_grants (gran_user_name, gran_module_name, gran_page_name) VALUES ('admin', 'admin', 'users');
+  SQL
+  # PostgreSQL
+  kubectl -n <pg-namespace> exec -i <pg-pod> -- psql -U lexora -d lexora < first-user.sql
+  # MySQL
+  kubectl -n lexora exec -i lexora-mysql-0 -- sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" lexora' < first-user.sql
   ```
 
 ## Switch-over
 
-The day the office leaves the PHP application, its MySQL data moves into PostgreSQL. The steps around it (freeze,
-checks, telling the users) are those of [the switch-over checklist](go-live.md). This replaces its steps 2 and 3:
+The day the office leaves the PHP application, its MySQL data moves into Lexora's database. The steps around it
+(freeze, checks, telling the users) are those of [the switch-over checklist](go-live.md). This replaces its step 3.
+Steps 1 and 2 of the checklist freeze the PHP application and dump it: `mabecoju-golive.sql`.
 
-1. **Freeze and dump** the PHP application as in go-live.md, steps 1 and 2: `mabecoju-golive.sql`.
-2. **Stop Lexora** and make sure its database is empty. A test import or a first user would make the import refuse it.
+### With MySQL
+
+The dump loads as it is, and Liquibase brings it up to date at the next start, as described in
+[deployment, switch-over](deployment.md#switch-over).
+
+```bash
+kubectl -n lexora scale deployment/lexora --replicas=0
+kubectl -n lexora exec lexora-mysql-0 -- sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" -e "DROP DATABASE lexora; CREATE DATABASE lexora; GRANT ALL ON lexora.* TO lexora"'
+kubectl -n lexora exec -i lexora-mysql-0 -- \
+  sh -c 'mysql --default-character-set=utf8mb4 -u root -p"$MYSQL_ROOT_PASSWORD" lexora' < mabecoju-golive.sql
+kubectl -n lexora scale deployment/lexora --replicas=1
+kubectl -n lexora logs -f deployment/lexora           # from "0001 … MARK_RAN" to "Started LexoraApplication"
+```
+
+### With PostgreSQL
+
+1. **Stop Lexora** and make sure its database is empty. A test import or a first user would make the import refuse it.
    To empty it, drop and recreate the database as in step 1 of the install. Lexora creates the tables again at its next start.
 
    ```bash
    kubectl -n lexora scale deployment/lexora --replicas=0
    ```
 
-3. **Start the temporary MySQL** and load the dump into it:
+2. **Start the temporary MySQL** and load the dump into it:
 
    ```bash
    kubectl -n lexora create secret generic lexora-import --from-literal=MYSQL_ROOT_PASSWORD="$(openssl rand -hex 24)"
-   kubectl apply -k deploy/k8s/switch-over
+   kubectl apply -k deploy/k8s/postgresql/switch-over
    kubectl -n lexora wait --for=condition=Ready pod/lexora-mysql --timeout=5m
    kubectl -n lexora exec -i lexora-mysql -- \
      sh -c 'mysql --default-character-set=utf8mb4 -u root -p"$MYSQL_ROOT_PASSWORD" legacy' < mabecoju-golive.sql
@@ -144,7 +187,7 @@ checks, telling the users) are those of [the switch-over checklist](go-live.md).
    The character set matters: the client of the pod defaults to latin1, which would garble « Müller » into « MÃ¼ller » if the
    dump did not set it itself (mysqldump writes `SET NAMES utf8mb4` at its top).
 
-4. **Import.** The Job was created suspended. Starting it runs Lexora once in import mode:
+3. **Import.** The Job was created suspended. Starting it runs Lexora once in import mode:
 
    ```bash
    kubectl -n lexora patch job lexora-import -p '{"spec":{"suspend":false}}'
@@ -153,42 +196,40 @@ checks, telling the users) are those of [the switch-over checklist](go-live.md).
 
    What the import does, in order:
    - It creates the tables in PostgreSQL, if they are not there yet.
-   - It applies the changelog to the MySQL copy: the slip links and the data corrections of 2026-11-01, as Lexora did on MySQL.
+   - It applies the changelog to the MySQL copy: the slip links and the data corrections of 2026-11-01, as Lexora does on MySQL.
    - It copies every table in one transaction. The log lists the rows per table and ends with `Import done: … rows in 26 tables`.
 
-   On any error nothing is written to PostgreSQL. Fix the cause, then `kubectl delete -k deploy/k8s/switch-over` and start again at step 3.
+   On any error nothing is written to PostgreSQL. Fix the cause, then `kubectl delete -k deploy/k8s/postgresql/switch-over` and start again at step 2.
 
    ```bash
    kubectl -n lexora wait --for=condition=complete job/lexora-import --timeout=15m
    ```
 
-5. **Start Lexora** and run the checks of go-live.md, step 4 (debtor totals, VAT, three busy folders):
+4. **Start Lexora:**
 
    ```bash
    kubectl -n lexora scale deployment/lexora --replicas=1
    kubectl -n lexora rollout status deployment/lexora
    ```
 
-6. **Clean up:** the temporary MySQL keeps the data only as long as its pod lives.
+5. **Clean up:** the temporary MySQL keeps the data only as long as its pod lives.
 
    ```bash
-   kubectl delete -k deploy/k8s/switch-over
+   kubectl delete -k deploy/k8s/postgresql/switch-over
    kubectl -n lexora delete secret lexora-import
    ```
 
-7. **Back up** right away (see below, "Backup now"), and keep `mabecoju-golive.sql` with the backups.
+Then continue with the checks of go-live.md (step 4) and **back up** right away (see below, "Backup now"). Keep
+`mabecoju-golive.sql` with the backups.
 
 **Going back:** the PHP application and its MySQL database are untouched. Until users have worked in Lexora,
 unfreezing the PHP application is the way back.
 
-**Differences on PostgreSQL:** case is still ignored when searching by name, but accents count: « Muller » does not find
-« Müller » (see [legacy behaviour](legacy-behaviour.md)).
-
 ## Update
 
 ```bash
-# newTag: the SHA of the new commit of main (green CI), in both kustomization.yaml files
-kubectl apply -k deploy/k8s
+# newTag: the SHA of the new commit of main (green CI), in deploy/k8s/<overlay>/kustomization.yaml
+kubectl apply -k deploy/k8s/<overlay>
 kubectl -n lexora rollout status deployment/lexora
 ```
 
@@ -196,47 +237,52 @@ The old pod stops before the new one starts (a few seconds without service). Liq
 startup, and they only go forward. Going back to an older image after a migration may require restoring the backup
 taken before it. Take one before an update that brings migrations (see "Backup now").
 
-After a change of `settings.env` alone: `kubectl apply -k deploy/k8s && kubectl -n lexora rollout restart deployment/lexora`.
+After a change of the settings alone: `kubectl apply -k deploy/k8s/<overlay> && kubectl -n lexora rollout restart deployment/lexora`.
 
 ## Backups
 
-Every night at 02:30, `lexora-backup` writes `lexora-YYYY-MM-DD-HHMM.dump` to the volume `lexora-backups` and deletes
-those older than 30 days. It uses `pg_dump --format=custom`, which takes a consistent snapshot without stopping the
-application. These dumps don't replace the cluster's own PostgreSQL backups, if any. They hold Lexora alone, ready to restore.
+Every night at 02:30, `lexora-backup` writes a dump to the volume `lexora-backups` and deletes those older than 30 days.
+Neither dump stops the application.
+
+- **PostgreSQL:** `lexora-YYYY-MM-DD-HHMM.dump`, in `pg_dump`'s custom format. It doesn't replace the cluster's own PostgreSQL backups, if any. It holds Lexora alone, ready to restore.
+- **MySQL:** `lexora-YYYY-MM-DD-HHMM.sql.gz`, from `mysqldump --single-transaction`.
 
 - **Backup now:** `kubectl -n lexora create job --from=cronjob/lexora-backup backup-$(date +%Y%m%d%H%M)`.
 - **Last runs:** `kubectl -n lexora get jobs`, and `kubectl -n lexora logs job/<name>`.
 - **Off-site:** a volume of the cluster does not survive the cluster. Copy the dumps elsewhere regularly:
 
   ```bash
-  kubectl -n lexora apply -f deploy/k8s/tools/backup-shell.yaml
+  kubectl -n lexora apply -f deploy/k8s/<overlay>/tools/backup-shell.yaml
   kubectl -n lexora wait --for=condition=Ready pod/lexora-backup-shell
   kubectl -n lexora exec lexora-backup-shell -- ls -lh /backups
-  kubectl -n lexora cp lexora-backup-shell:/backups/lexora-2027-01-15-0230.dump ./lexora-2027-01-15-0230.dump
+  kubectl -n lexora cp lexora-backup-shell:/backups/<file> ./<file>
   ```
 
 - **Restore** (with the backup shell running):
 
   ```bash
   kubectl -n lexora scale deployment/lexora --replicas=0
+  # PostgreSQL
   kubectl -n lexora exec lexora-backup-shell -- sh -c \
     'pg_restore --dbname="${LEXORA_DB_URL#jdbc:}" --clean --if-exists --no-owner --single-transaction /backups/<file>.dump'
+  # MySQL
+  kubectl -n lexora exec lexora-backup-shell -- sh -c 'gunzip -c /backups/<file>.sql.gz | mysql -h lexora-mysql -u root lexora'
   kubectl -n lexora scale deployment/lexora --replicas=1
   ```
 
-- **Test a restore** once a month into a scratch database (`CREATE DATABASE restore_test OWNER lexora …` as in step 1). Run
-  `pg_restore --dbname=…/restore_test`, check a few counts, then drop it.
+- **Test a restore** once a month into a scratch database, check a few counts, then drop it. With PostgreSQL, create it with `CREATE DATABASE restore_test OWNER lexora …` as in step 1, then `pg_restore --dbname=…/restore_test`. With MySQL, `CREATE DATABASE restore_test` from the backup shell, then `gunzip -c … | mysql -h lexora-mysql -u root restore_test`.
 - When done: `kubectl -n lexora delete pod lexora-backup-shell`.
 
 ## Operate
 
 | | |
 |---|---|
-| Logs | `kubectl -n lexora logs deployment/lexora --since=1h` |
+| Logs | `kubectl -n lexora logs deployment/lexora --since=1h` (MySQL: `kubectl -n lexora logs lexora-mysql-0`) |
 | State | `kubectl -n lexora get pods,ingress,certificate` |
 | Restart | `kubectl -n lexora rollout restart deployment/lexora` (logs everyone out only if the token secret changed) |
 | Health | `https://lexora.example.ch/actuator/health` |
 | Running version | `kubectl -n lexora get deployment lexora -o jsonpath='{.spec.template.spec.containers[0].image}'` |
 
 One replica, on purpose: ended sessions and login throttling are kept in the application's memory, and migrations run
-at startup. Requests are 250m CPU and 768 MiB, with a limit of 1 GiB. The JVM takes 75 % of it.
+at startup. Requests are 250m CPU and 768 MiB, with a limit of 1 GiB. The JVM takes 75 % of it. MySQL asks for 250m and
+512 MiB, with a limit of 1 GiB.

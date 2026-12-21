@@ -1,0 +1,23 @@
+# Lexora on the cluster's PostgreSQL (docs/kubernetes.md): the base, the database settings, and a nightly pg_dump.
+#   kubectl apply -k deploy/k8s/postgresql     after creating the database and the Secret lexora-secrets
+# The switch-over day (import of the PHP application's MySQL data) uses switch-over/, applied by hand.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: lexora
+
+resources:
+  - ../base
+  - backup.yaml
+
+configMapGenerator:
+  - name: lexora-settings
+    behavior: merge
+    envs:
+      - database.env
+    options:
+      disableNameSuffixHash: true
+
+# the image CI pushed for a commit of main: newTag is its SHA (also in switch-over/kustomization.yaml)
+images:
+  - name: ghcr.io/vondacho/lexora
+    newTag: latest

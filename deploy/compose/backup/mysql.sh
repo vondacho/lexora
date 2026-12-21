@@ -1,6 +1,6 @@
 #!/bin/bash
 # Nightly dump of the lexora database: /backups/lexora-YYYY-MM-DD-HHMM.sql.gz, the last BACKUP_KEEP_DAYS days kept.
-# Runs in the mysql:8.4 image (mysqldump, gzip, GNU date). The password comes from MYSQL_PWD.
+# Runs in the mysql:8.4 image of mysql.yaml (mysqldump, gzip, GNU date). The password comes from MYSQL_PWD.
 #   backup.sh       wait for BACKUP_AT (02:30 by default) every day
 #   backup.sh now   one backup, then exit
 set -euo pipefail

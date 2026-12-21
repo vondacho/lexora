@@ -1,0 +1,50 @@
+# A shell next to the backups, for listing, copying and restoring them (docs/kubernetes.md, "Backups"). Not part of
+# the kustomization: apply it when needed, delete it afterwards.
+#   kubectl -n lexora apply -f deploy/k8s/mysql/tools/backup-shell.yaml
+#   kubectl -n lexora exec -it lexora-backup-shell -- bash
+#   kubectl -n lexora delete pod lexora-backup-shell
+# MYSQL_PWD is root's password: `mysql -h lexora-mysql -u root lexora` works as is (labelled as the backups, the
+# NetworkPolicy of lexora-mysql lets it through).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: lexora-backup-shell
+  labels:
+    app.kubernetes.io/name: lexora-backup
+    app.kubernetes.io/part-of: lexora
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: shell
+      image: mysql:8.4
+      command: ["sleep", "86400"]
+      env:
+        - name: MYSQL_PWD
+          valueFrom:
+            secretKeyRef:
+              name: lexora-secrets
+              key: MYSQL_ROOT_PASSWORD
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 512Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+      volumeMounts:
+        - name: backups
+          mountPath: /backups
+  volumes:
+    - name: backups
+      persistentVolumeClaim:
+        claimName: lexora-backups

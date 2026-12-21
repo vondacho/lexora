@@ -1,0 +1,88 @@
+# The database for compose.yaml: PostgreSQL 17, and its nightly dump (backup/postgres.sh).
+# Selected with COMPOSE_FILE=compose.yaml:postgres.yaml in .env.
+#
+# The switch-over day only (docs/deployment.md, "Switch-over to PostgreSQL"): the profile switch-over adds a temporary
+# MySQL for the dump of the PHP application, and the import of it into PostgreSQL.
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: lexora
+      POSTGRES_USER: lexora
+      POSTGRES_PASSWORD: ${LEXORA_DB_PASSWORD:?set LEXORA_DB_PASSWORD in .env}
+      # names sort as in French (« Élise » before « Emile » and « Zurich »), not byte by byte
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=icu --icu-locale=fr-CH --locale=C.UTF-8
+      TZ: Europe/Zurich
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lexora -d lexora"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  lexora:
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      LEXORA_DB_URL: jdbc:postgresql://postgres:5432/lexora
+
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "/backup.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: lexora
+      PGDATABASE: lexora
+      PGPASSWORD: ${LEXORA_DB_PASSWORD}
+      BACKUP_AT: ${BACKUP_AT:-02:30}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+      TZ: Europe/Zurich
+    volumes:
+      - ./backup/postgres.sh:/backup.sh:ro
+      - ${LEXORA_BACKUP_DIR:-./backups}:/backups
+
+  # --- switch-over: docker compose --profile switch-over ... -------------------------------------------------------
+  legacy-mysql:
+    profiles: [switch-over]
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: legacy
+      MYSQL_ROOT_PASSWORD: ${LEXORA_DB_PASSWORD}
+      TZ: Europe/Zurich
+    volumes:
+      - legacy-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  import:
+    profiles: [switch-over]
+    image: lexora:${LEXORA_VERSION:-latest}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      legacy-mysql:
+        condition: service_healthy
+    command:
+      - --lexora.import.from=jdbc:mysql://legacy-mysql:3306/legacy
+      - --lexora.import.username=root
+      - --lexora.import.password=${LEXORA_DB_PASSWORD}
+    environment:
+      LEXORA_DB_URL: jdbc:postgresql://postgres:5432/lexora
+      LEXORA_DB_USER: lexora
+      LEXORA_DB_PASSWORD: ${LEXORA_DB_PASSWORD}
+      LEXORA_SECURITY_TOKEN_SECRET: ${LEXORA_SECURITY_TOKEN_SECRET}
+      TZ: Europe/Zurich
+
+volumes:
+  postgres-data:
+  legacy-mysql-data:

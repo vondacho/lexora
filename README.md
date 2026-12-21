@@ -60,13 +60,14 @@ openapi-generator 7.26 (contract first), Scalar (API reference); tests with JUni
 
 ## Deployment
 
-Two setups, both with HTTPS and nightly backups:
+`deploy/` holds the production setups, each with HTTPS and nightly backups, on MySQL 8.4 or PostgreSQL 17:
 
-- **Kubernetes** (`deploy/k8s/`): namespace `lexora` at https://lexora.example.ch, on the cluster's PostgreSQL,
-  behind ingress-nginx and cert-manager, with the image CI pushes to `ghcr.io/vondacho/lexora`. See
-  [Kubernetes](docs/kubernetes.md) to install, import the PHP data and operate it.
-- **Docker Compose** (`deploy/compose.yaml`): MySQL 8.4, the application and Caddy on one server. See
-  [deployment](docs/deployment.md).
+| | MySQL | PostgreSQL |
+|---|---|---|
+| **Docker Compose** (`deploy/compose/`), one server, Caddy for HTTPS | `COMPOSE_FILE=compose.yaml:mysql.yaml` | `COMPOSE_FILE=compose.yaml:postgres.yaml` |
+| **Kubernetes** (`deploy/k8s/`), ingress-nginx and cert-manager, image `ghcr.io/vondacho/lexora` | overlay `mysql`, MySQL in the namespace | overlay `postgresql`, the cluster's PostgreSQL |
+
+See [deployment](docs/deployment.md) (Docker Compose, and how to choose) and [Kubernetes](docs/kubernetes.md).
 
 [Switch-over](docs/go-live.md) lists the steps of the day the office leaves the PHP application.
 

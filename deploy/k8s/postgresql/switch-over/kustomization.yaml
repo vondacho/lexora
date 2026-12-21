@@ -1,6 +1,6 @@
 # The switch-over day only (docs/kubernetes.md, "Switch-over"): a temporary MySQL holding the dump of the PHP
 # application, and the Job importing it into PostgreSQL. Delete both afterwards:
-#   kubectl delete -k deploy/k8s/switch-over
+#   kubectl delete -k deploy/k8s/postgresql/switch-over
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: lexora
@@ -9,7 +9,7 @@ resources:
   - mysql.yaml
   - import-job.yaml
 
-# the same image as deploy/k8s/kustomization.yaml
+# the same image as deploy/k8s/postgresql/kustomization.yaml
 images:
   - name: ghcr.io/vondacho/lexora
     newTag: latest
