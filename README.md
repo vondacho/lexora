@@ -245,9 +245,8 @@ see a brand.
 1. Compare the production schema (`SHOW CREATE TABLE`) with the baseline
    [`0001-legacy-schema-mysql.sql`](lexora-infrastructure/src/main/resources/db/changelog/changes/sql/0001-legacy-schema-mysql.sql), and read
    [what happens at the first start](docs/database-migrations.md#first-start-on-the-production-database).
-2. Consider converting the tables from MyISAM to InnoDB: without it, multi-table operations are not atomic.
-3. Answer the [open questions](docs/legacy-behaviour.md#open-questions).
+2. Answer the [open questions](docs/legacy-behaviour.md#open-questions), if new ones have come up.
+3. Set `LEXORA_SECURITY_BASIC_AUTH=false` once no script needs HTTP Basic.
 
-## Next steps
-
-- Angular front end; replace HTTP Basic with a token or session-based login at that point.
+The tables are converted from MyISAM to InnoDB by the migration `0012-legacy-tables-innodb` at the first start, which
+makes multi-table operations atomic. [Deployment](docs/deployment.md) and [switch-over](docs/go-live.md) cover the rest.

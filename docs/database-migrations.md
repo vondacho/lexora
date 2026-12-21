@@ -74,5 +74,4 @@ in-memory H2 database. See the README to run locally.
 
 - Drop `invo_invoices_tickets`, `invo_requests_tickets` and `invo_recalls` once the PHP application is retired
   (their data was migrated by 0004).
-- Convert the tables from MyISAM to InnoDB, to get transactions (see [data model](data-model.md#recommendations-schema-kept-as-is-for-now)).
 - `DECIMAL(10,2)` for amounts, foreign keys once orphans are cleaned up.

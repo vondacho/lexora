@@ -39,7 +39,7 @@ erDiagram
     all_users ||--o{ all_grants : "gran_user_name"
 ```
 
-There are **no foreign keys** in the database (MyISAM); the lines above are the relations the code relies on.
+There are **no foreign keys** in the database (the legacy tables were MyISAM); the lines above are the relations the code relies on.
 
 ## Tables, entities and domain objects
 
@@ -98,8 +98,7 @@ in particular `invo_models` and `hono_desc`.
 
 ## Recommendations (schema kept as is for now)
 
-- **MyISAM has no transactions.** The use cases are transactional, but a failure in the middle of a multi-table operation
-  (issuing an invoice, deleting a folder) cannot be rolled back on MyISAM. Converting the tables to InnoDB
-  (`ALTER TABLE ... ENGINE=InnoDB`) keeps the same data model and makes them atomic. It is the first change to consider.
+- **Transactions:** the migration `0012-legacy-tables-innodb` converts the tables to InnoDB on
+  MySQL, so a multi-table operation (issuing an invoice, deleting a folder) is rolled back as a whole when it fails.
 - Money columns would be safer as `DECIMAL(10,2)`; the entities would then use `BigDecimal`.
 - Foreign keys could be added once the orphans left by the PHP application are cleaned up (e.g. advances and tickets of deleted folders); v2 no longer creates such orphans.
