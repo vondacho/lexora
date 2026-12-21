@@ -3,6 +3,10 @@
 The day the office moves from the PHP application to Lexora. The PHP server and its database are not modified: if
 anything goes wrong, the office goes on with the PHP application as before.
 
+These steps are for Docker Compose on MySQL. On Kubernetes with PostgreSQL, the dump is imported instead of loaded:
+[Kubernetes, switch-over](kubernetes.md#switch-over) replaces steps 2 and 3 below. The rest stays: the week before
+(installed and rehearsed with a fresh dump), the freeze, the checks, and telling the users.
+
 ## A week before
 
 - [ ] **Server ready.** Install it as in [deployment](deployment.md), with the real domain, and run it on an empty database: Caddy obtains the certificate, `docker compose ps` shows everything healthy.

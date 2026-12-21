@@ -1,0 +1,20 @@
+# Only ingress-nginx reaches the application (cert-manager's HTTP-01 solver pods get their own policy-free path:
+# they are not selected here). Outgoing traffic is not restricted: the application reaches the PostgreSQL of another
+# namespace and the cluster DNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: lexora
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: lexora
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - port: http

@@ -1,0 +1,57 @@
+# A shell next to the backups, for listing, copying and restoring them (docs/kubernetes.md, "Backups"). Not part of
+# the kustomization: apply it when needed, delete it afterwards.
+#   kubectl -n lexora apply -f deploy/k8s/tools/backup-shell.yaml
+#   kubectl -n lexora exec -it lexora-backup-shell -- sh
+#   kubectl -n lexora delete pod lexora-backup-shell
+# PGUSER and PGPASSWORD are set; "${LEXORA_DB_URL#jdbc:}" is the database as a libpq URI, e.g. for pg_restore --dbname.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: lexora-backup-shell
+  labels:
+    app.kubernetes.io/name: lexora-backup-shell
+    app.kubernetes.io/part-of: lexora
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 70
+    runAsGroup: 70
+    fsGroup: 70
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: shell
+      image: postgres:17-alpine
+      command: ["sleep", "86400"]
+      envFrom:
+        - configMapRef:
+            name: lexora-settings
+      env:
+        - name: PGUSER
+          valueFrom:
+            configMapKeyRef:
+              name: lexora-settings
+              key: LEXORA_DB_USER
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: lexora-secrets
+              key: LEXORA_DB_PASSWORD
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 512Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+      volumeMounts:
+        - name: backups
+          mountPath: /backups
+  volumes:
+    - name: backups
+      persistentVolumeClaim:
+        claimName: lexora-backups

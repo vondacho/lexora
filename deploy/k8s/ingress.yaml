@@ -1,0 +1,31 @@
+# https://lexora.example.ch (replace it with the real host name, three times) through ingress-nginx; cert-manager obtains and renews the certificate (HTTP-01).
+# ingress-nginx redirects HTTP to HTTPS and sends HSTS; the application adds nosniff and Referrer-Policy itself.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: lexora
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    # camt.054 bank files and letter templates are uploaded
+    nginx.ingress.kubernetes.io/proxy-body-size: 20m
+    # PDFs of many copies take a few seconds
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - lexora.example.ch
+      secretName: lexora-tls
+  rules:
+    - host: lexora.example.ch
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: lexora
+                port:
+                  name: http

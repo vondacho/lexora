@@ -1,0 +1,71 @@
+# Temporary MySQL 8.4 for the dump of the PHP application (database "legacy"). Its data lives as long as the pod:
+# load the dump, import it, delete the pod. The root password comes from the Secret lexora-import.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: lexora-mysql
+  labels:
+    app.kubernetes.io/name: lexora-mysql
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    # the mysql user of the image
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: mysql
+      image: mysql:8.4
+      env:
+        - name: MYSQL_DATABASE
+          value: legacy
+        - name: MYSQL_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: lexora-import
+              key: MYSQL_ROOT_PASSWORD
+        - name: TZ
+          value: Europe/Zurich
+      ports:
+        - name: mysql
+          containerPort: 3306
+      readinessProbe:
+        exec:
+          command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -u root -p\"$MYSQL_ROOT_PASSWORD\" --silent"]
+        periodSeconds: 5
+      resources:
+        requests:
+          cpu: 250m
+          memory: 512Mi
+        limits:
+          memory: 1Gi
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+      volumeMounts:
+        - name: data
+          mountPath: /var/lib/mysql
+        - name: run
+          mountPath: /var/run/mysqld
+  volumes:
+    - name: data
+      emptyDir:
+        sizeLimit: 5Gi
+    - name: run
+      emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lexora-mysql
+spec:
+  selector:
+    app.kubernetes.io/name: lexora-mysql
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql
