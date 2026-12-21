@@ -51,11 +51,11 @@ Documentation:
 - [Data model](docs/data-model.md) — tables, JPA entities, legacy conventions, schema discrepancies.
 - [Differences with the PHP application](docs/legacy-behaviour.md) — deliberate changes, PHP defects, open questions.
 - [Documents](docs/documents.md) — PDF invoices, requests and reminders with Swiss QR-bills.
-- [Database migrations](docs/database-migrations.md) — Liquibase changelog, starting from the legacy MySQL schema.
+- [Database migrations](docs/database-migrations.md) — Liquibase changelog, starting from the legacy MySQL schema; PostgreSQL and the import of the legacy data.
 
 ## Stack
 
-Java 21 (builds and runs on 25), Spring Boot 4.1, Spring Data JPA / Hibernate 7, Liquibase 5, OpenHTMLtoPDF and the Swiss QR-bill generator (PDF documents), Spring Security 7, MySQL Connector/J,
+Java 21 (builds and runs on 25), Spring Boot 4.1, Spring Data JPA / Hibernate 7, Liquibase 5, OpenHTMLtoPDF and the Swiss QR-bill generator (PDF documents), Spring Security 7, MySQL Connector/J and the PostgreSQL JDBC driver,
 openapi-generator 7.26 (contract first), Scalar (API reference); tests with JUnit 6, AssertJ, MockMvc, H2, ArchUnit.
 
 ## Deployment
@@ -69,6 +69,7 @@ for the day the office leaves the PHP application.
 ```bash
 mvn verify                      # everything: API, front end (built and unit-tested), one jar
 mvn verify -Dfrontend.skip=true # API only, faster; the jar then serves no front end
+mvn verify -Ppostgresql         # the Spring tests on PostgreSQL 17 instead of H2 (Docker needed, Testcontainers)
 ```
 
 `lexora-frontend` is a Maven module too: the build downloads its own Node (version of `.nvmrc`) into
@@ -78,7 +79,10 @@ mvn verify -Dfrontend.skip=true # API only, faster; the jar then serves no front
 network access to nodejs.org and the npm registry are needed for the first build.
 
 The tests run on an in-memory H2 database created from an H2 copy of the legacy schema; Hibernate validates every
-entity against it.
+entity against it. With `-Ppostgresql`, the same tests and acceptance scenarios run on PostgreSQL in a container.
+`DatabaseImportTest` (MySQL to PostgreSQL, in containers) runs whenever Docker is available, and is skipped otherwise.
+With Rancher Desktop, set `DOCKER_HOST=unix://$HOME/.rd/docker.sock` and
+`TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
 
 Acceptance scenarios describe the office's rules in Gherkin (`lexora-infrastructure/src/test/resources/features`):
 Cucumber runs them in `mvn verify` against the REST API, in the same Spring context and H2 database as the API tests
@@ -147,16 +151,22 @@ the environment variables below; images of the brand or a font are mounted, e.g.
 `LEXORA_BRANDING_LOGO=file:/etc/lexora/logo.svg`. Behind a reverse proxy, forward one host to port 8080 and serve it
 over HTTPS: the login is HTTP Basic.
 
-## Run on MySQL
+## Run on MySQL or PostgreSQL
 
 ```bash
 export LEXORA_DB_HOST=127.0.0.1 LEXORA_DB_NAME=lexora LEXORA_DB_USER=... LEXORA_DB_PASSWORD=...
 java -jar lexora-infrastructure/target/lexora.jar
+# PostgreSQL: the whole URL instead of host, port and name
+LEXORA_DB_URL=jdbc:postgresql://127.0.0.1:5432/lexora java -jar lexora-infrastructure/target/lexora.jar
 ```
+
+On an empty database Liquibase creates the tables; to bring the legacy MySQL data into PostgreSQL, see
+[database migrations](docs/database-migrations.md#postgresql).
 
 | Variable / property | Default | |
 |---|---|---|
 | `LEXORA_DB_HOST`, `LEXORA_DB_PORT`, `LEXORA_DB_NAME` | `127.0.0.1`, `3306`, `lexora` | MySQL database of the PHP application |
+| `LEXORA_DB_URL` | built from the three above | JDBC URL of the database, e.g. `jdbc:postgresql://host:5432/lexora`; replaces them |
 | `LEXORA_DB_USER`, `LEXORA_DB_PASSWORD` | `lexora`, empty | |
 | `lexora.security.legacy-password-hashing` | `true` | Keep MD5 for new passwords while the PHP application is in use. Set to `false` afterwards: new passwords use bcrypt and MD5 hashes are upgraded at login. |
 | `lexora.security.allowed-origins` | `http://localhost:4200` | CORS origins of the Angular front end |

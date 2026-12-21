@@ -8,7 +8,7 @@ databaseChangeLog:
   - property:
       name: flag.type
       value: boolean
-      dbms: h2
+      dbms: h2,postgresql
 
   - changeSet:
       id: 0002-invo-models-single-page
@@ -21,7 +21,7 @@ databaseChangeLog:
             sql: >-
               SELECT COUNT(*) FROM information_schema.columns
               WHERE LOWER(table_name) = 'invo_models' AND LOWER(column_name) = 'mode_single_page_1'
-              AND (LOWER(table_schema) = LOWER(DATABASE()) OR LOWER(table_catalog) = LOWER(DATABASE()))
+              AND (LOWER(table_schema) = LOWER(${lexora.database}) OR LOWER(table_catalog) = LOWER(${lexora.database}))
       changes:
         - addColumn:
             tableName: invo_models

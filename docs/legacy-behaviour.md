@@ -27,6 +27,7 @@ the PHP defects found while reading the code, and the questions left open.
 | Payment slips on documents | None printed (BVR slips handled outside) | QR-bill per copy, reference registered as a slip | Decided 2026-10-24. |
 | Copies order | Grouped by page: all letters, then all statements | Grouped by recipient: letter, statement and QR-bill of each customer together | Each recipient gets a contiguous set. |
 | Invoice comment | `invo_comment` never written | Written | |
+| Searching by name, on PostgreSQL | MySQL (`utf8_general_ci`) ignores case and accents: « Muller » finds « Müller » | Case is ignored on every database; on PostgreSQL accents count: « Muller » does not find « Müller » | A consequence of the move to PostgreSQL (2026-12-21), whose `lower(...) like` compares accents; its `unaccent` extension would restore the MySQL behaviour if wanted. The database is created with the ICU `fr-CH` collation, so lists still sort as in French (« Élise » before « Emile » and « Zurich »). |
 
 ## PHP defects found (not reproduced)
 

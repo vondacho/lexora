@@ -1,5 +1,6 @@
 # Builds and tests Lexora on every push and pull request:
 #   build   mvn verify: API, Cucumber acceptance scenarios, front end built and unit-tested, the jar
+#   postgresql  the API tests and acceptance scenarios again, on PostgreSQL (Testcontainers)
 #   e2e     the end-to-end scenarios (Cucumber.js + Serenity/JS + Playwright) on that jar, in Chrome
 #   image   the Docker image of deploy/compose.yaml builds, and the compose file is valid
 # Reports are kept as artifacts of the run.
@@ -54,6 +55,32 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: backend-reports
+          path: |
+            lexora-infrastructure/target/cucumber/
+            **/target/surefire-reports/
+          if-no-files-found: ignore
+
+  postgresql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      # Docker is installed on GitHub's Ubuntu runners: Testcontainers starts PostgreSQL 17 there
+      - name: Tests on PostgreSQL
+        run: mvn -B verify -Ppostgresql -Dfrontend.skip=true
+
+      - name: Keep the test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgresql-reports
           path: |
             lexora-infrastructure/target/cucumber/
             **/target/surefire-reports/
