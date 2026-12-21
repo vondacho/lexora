@@ -1,6 +1,7 @@
 # Deployment
 
-Lexora runs as four containers described by `deploy/compose.yaml`:
+On a Kubernetes cluster with PostgreSQL, see [Kubernetes](kubernetes.md) instead. On a single server, Lexora runs as
+four containers described by `deploy/compose.yaml`:
 
 | Service | Image | Role |
 |---|---|---|

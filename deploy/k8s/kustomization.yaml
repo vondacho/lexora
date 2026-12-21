@@ -1,0 +1,41 @@
+# Lexora on Kubernetes: namespace lexora, https://lexora.example.ch, on the cluster's PostgreSQL.
+#
+#   kubectl apply -k deploy/k8s            # after creating the Secret lexora-secrets (docs/kubernetes.md)
+#   kubectl kustomize deploy/k8s           # to see what is applied
+#
+# The switch-over day (import of the PHP application's MySQL data) uses deploy/k8s/switch-over, applied by hand.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: lexora
+
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+  - backup.yaml
+
+# the image CI pushed for a commit of main: set its SHA with
+#   cd deploy/k8s && kustomize edit set image ghcr.io/vondacho/lexora:<sha>
+images:
+  - name: ghcr.io/vondacho/lexora
+    newTag: latest
+
+configMapGenerator:
+  # settings of the application (not secret): the variables of the README. A fixed name, since the switch-over Job
+  # uses it too: after a change, kubectl -n lexora rollout restart deployment/lexora
+  - name: lexora-settings
+    envs:
+      - settings.env
+    options:
+      disableNameSuffixHash: true
+  # files seen by the application under /etc/lexora: logo, favicon, document font. Add each file here and put it in
+  # deploy/k8s/files/, then refer to it in settings.env, e.g. LEXORA_BRANDING_LOGO=file:/etc/lexora/logo.svg
+  - name: lexora-files
+    files:
+      - files/README.md
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: lexora

@@ -1,0 +1,93 @@
+# The application: API and web front end, one container on port 8080.
+# One replica, replaced and not rolled: ended sessions and login throttling are kept in memory, and Liquibase migrates
+# the database at startup, so two versions must never run side by side.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lexora
+  labels:
+    app.kubernetes.io/name: lexora
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: lexora
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: lexora
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: lexora
+          image: ghcr.io/vondacho/lexora
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: lexora-settings
+          env:
+            - name: LEXORA_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: lexora-secrets
+                  key: LEXORA_DB_PASSWORD
+            - name: LEXORA_SECURITY_TOKEN_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: lexora-secrets
+                  key: LEXORA_SECURITY_TOKEN_SECRET
+            # the JVM takes 75 % of the container's memory; PDFBox keeps its font cache in /tmp (the rest is read-only)
+            - name: JAVA_TOOL_OPTIONS
+              value: -XX:MaxRAMPercentage=75 -Dpdfbox.fontcache=/tmp
+          resources:
+            requests:
+              cpu: 250m
+              memory: 768Mi
+            limits:
+              memory: 1Gi
+          # Spring Boot exposes liveness and readiness on Kubernetes; the first start migrates the database
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: files
+              mountPath: /etc/lexora
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: files
+          configMap:
+            name: lexora-files

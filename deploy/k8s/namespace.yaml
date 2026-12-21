@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lexora
+  labels:
+    # the pods of the namespace run without privileges (they are built for it)
+    pod-security.kubernetes.io/enforce: restricted

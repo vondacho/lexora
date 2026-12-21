@@ -1,0 +1,80 @@
+# A dump of the database every night at 02:30 (Europe/Zurich), kept 30 days on the volume lexora-backups:
+# /backups/lexora-YYYY-MM-DD-HHMM.dump (pg_dump custom format, restored with pg_restore; docs/kubernetes.md).
+# The cluster's own PostgreSQL backups, if any, are not replaced by it: this one holds Lexora alone, ready to restore.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: lexora-backups
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: lexora-backup
+spec:
+  schedule: "30 2 * * *"
+  timeZone: Europe/Zurich
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            # the postgres user of the alpine image
+            runAsUser: 70
+            runAsGroup: 70
+            fsGroup: 70
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: pg-dump
+              # pg_dump must be at least as recent as the server: keep the major version of the cluster's PostgreSQL
+              image: postgres:17-alpine
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  # the application's JDBC URL without "jdbc:" is a libpq connection URI
+                  export PGUSER="$LEXORA_DB_USER"
+                  file="/backups/lexora-$(date +%F-%H%M).dump"
+                  pg_dump --dbname="${LEXORA_DB_URL#jdbc:}" --format=custom --no-owner --file="$file.part"
+                  mv "$file.part" "$file"
+                  find /backups -name 'lexora-*.dump' -mtime +30 -delete
+                  echo "$(date '+%F %T') backup written: $file ($(du -h "$file" | cut -f1))"
+              envFrom:
+                - configMapRef:
+                    name: lexora-settings
+              env:
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: lexora-secrets
+                      key: LEXORA_DB_PASSWORD
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: lexora-backups
