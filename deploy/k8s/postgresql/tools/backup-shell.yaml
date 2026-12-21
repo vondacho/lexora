@@ -1,6 +1,6 @@
 # A shell next to the backups, for listing, copying and restoring them (docs/kubernetes.md, "Backups"). Not part of
 # the kustomization: apply it when needed, delete it afterwards.
-#   kubectl -n lexora apply -f deploy/k8s/tools/backup-shell.yaml
+#   kubectl -n lexora apply -f deploy/k8s/postgresql/tools/backup-shell.yaml
 #   kubectl -n lexora exec -it lexora-backup-shell -- sh
 #   kubectl -n lexora delete pod lexora-backup-shell
 # PGUSER and PGPASSWORD are set; "${LEXORA_DB_URL#jdbc:}" is the database as a libpq URI, e.g. for pg_restore --dbname.

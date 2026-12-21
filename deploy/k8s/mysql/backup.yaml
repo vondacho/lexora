@@ -1,0 +1,81 @@
+# A dump of the database every night at 02:30 (Europe/Zurich), kept 30 days on the volume lexora-backups:
+# /backups/lexora-YYYY-MM-DD-HHMM.sql.gz (mysqldump, restored with mysql; docs/kubernetes.md, "Backups").
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: lexora-backups
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: lexora-backup
+spec:
+  schedule: "30 2 * * *"
+  timeZone: Europe/Zurich
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            # lets it through the NetworkPolicy of lexora-mysql
+            app.kubernetes.io/name: lexora-backup
+        spec:
+          restartPolicy: OnFailure
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: mysqldump
+              image: mysql:8.4
+              command:
+                - /bin/bash
+                - -ec
+                - |
+                  set -o pipefail
+                  file="/backups/lexora-$(date +%F-%H%M).sql.gz"
+                  # InnoDB: a consistent snapshot without locking the application
+                  mysqldump -h lexora-mysql -u root --single-transaction --routines --triggers --no-tablespaces lexora \
+                    | gzip > "$file.part"
+                  mv "$file.part" "$file"
+                  find /backups -name 'lexora-*.sql.gz' -mtime +30 -delete
+                  echo "$(date '+%F %T') backup written: $file ($(du -h "$file" | cut -f1))"
+              env:
+                - name: MYSQL_PWD
+                  valueFrom:
+                    secretKeyRef:
+                      name: lexora-secrets
+                      key: MYSQL_ROOT_PASSWORD
+                - name: TZ
+                  value: Europe/Zurich
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: lexora-backups
