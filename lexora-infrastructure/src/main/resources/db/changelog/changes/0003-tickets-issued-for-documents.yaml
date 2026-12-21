@@ -12,7 +12,7 @@ databaseChangeLog:
             sql: >-
               SELECT COUNT(*) FROM information_schema.columns
               WHERE LOWER(table_name) = 'invo_tickets' AND LOWER(column_name) = 'tick_invo_id'
-              AND (LOWER(table_schema) = LOWER(DATABASE()) OR LOWER(table_catalog) = LOWER(DATABASE()))
+              AND (LOWER(table_schema) = LOWER(${lexora.database}) OR LOWER(table_catalog) = LOWER(${lexora.database}))
       changes:
         - addColumn:
             tableName: invo_tickets

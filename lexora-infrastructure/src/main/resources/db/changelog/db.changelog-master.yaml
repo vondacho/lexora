@@ -1,6 +1,15 @@
 # Liquibase master changelog of the lexora database.
 # Add each new change as a new file under changes/, included at the end of this list; never edit an applied change.
 databaseChangeLog:
+  # the database (MySQL, H2) or schema (PostgreSQL) the preconditions look for tables in, in information_schema
+  - property:
+      name: lexora.database
+      value: DATABASE()
+      dbms: mysql,mariadb,h2
+  - property:
+      name: lexora.database
+      value: current_schema()
+      dbms: postgresql
   - include:
       file: changes/0001-legacy-schema.yaml
       relativeToChangelogFile: true

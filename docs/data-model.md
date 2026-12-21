@@ -1,10 +1,13 @@
 # Data model
 
-Lexora keeps the legacy MySQL database **unchanged** and shares it with the PHP application.
+Lexora keeps the legacy MySQL database **unchanged** and shares it with the PHP application. It runs on PostgreSQL
+too, with the same tables and columns, into which the legacy data is imported (see
+[database migrations](database-migrations.md#postgresql)).
 Every one of the 24 tables is mapped by a JPA entity (`lexora-infrastructure`, package
 `io.lexora.infrastructure.persistence`) with its exact table and column names. Hibernate never changes the
 schema (`ddl-auto: none`): Liquibase owns it (see [database migrations](database-migrations.md)). The tests build an H2
-database with the same changelog and validate all mappings against it (`ddl-auto: validate`).
+database with the same changelog and validate all mappings against it (`ddl-auto: validate`); `-Ppostgresql` does the
+same on PostgreSQL.
 
 The legacy MySQL schema is the baseline of the changelog:
 [`0001-legacy-schema-mysql.sql`](../lexora-infrastructure/src/main/resources/db/changelog/changes/sql/0001-legacy-schema-mysql.sql),

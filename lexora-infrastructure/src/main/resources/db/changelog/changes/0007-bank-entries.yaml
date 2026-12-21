@@ -11,7 +11,7 @@ databaseChangeLog:
             sql: >-
               SELECT COUNT(*) FROM information_schema.tables
               WHERE LOWER(table_name) = 'invo_bank_entries'
-              AND (LOWER(table_schema) = LOWER(DATABASE()) OR LOWER(table_catalog) = LOWER(DATABASE()))
+              AND (LOWER(table_schema) = LOWER(${lexora.database}) OR LOWER(table_catalog) = LOWER(${lexora.database}))
       changes:
         - createTable:
             tableName: invo_bank_entries

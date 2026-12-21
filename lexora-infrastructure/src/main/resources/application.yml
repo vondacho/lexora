@@ -2,8 +2,10 @@ spring:
   application:
     name: lexora
   datasource:
-    # zeroDateTimeBehavior: the legacy data may hold '0000-00-00' dates, read as null
-    url: jdbc:mysql://${LEXORA_DB_HOST:127.0.0.1}:${LEXORA_DB_PORT:3306}/${LEXORA_DB_NAME:lexora}?zeroDateTimeBehavior=CONVERT_TO_NULL&characterEncoding=UTF-8
+    # MySQL by default; LEXORA_DB_URL replaces the whole URL, e.g. jdbc:postgresql://host:5432/lexora (the host, port
+    # and name variables then do not apply). Hibernate finds the dialect from the connection.
+    # zeroDateTimeBehavior: the legacy MySQL data may hold '0000-00-00' dates, read as null
+    url: ${LEXORA_DB_URL:jdbc:mysql://${LEXORA_DB_HOST:127.0.0.1}:${LEXORA_DB_PORT:3306}/${LEXORA_DB_NAME:lexora}?zeroDateTimeBehavior=CONVERT_TO_NULL&characterEncoding=UTF-8}
     username: ${LEXORA_DB_USER:lexora}
     password: ${LEXORA_DB_PASSWORD:}
   mvc:
