@@ -7,15 +7,18 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import io.lexora.infrastructure.security.token.LoginThrottle;
 import io.lexora.infrastructure.security.token.TokenAuthenticationConverter;
 import io.lexora.infrastructure.security.token.TokenService;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -53,7 +56,8 @@ class SecurityConfiguration {
      */
     @Bean
     SecurityFilterChain apiSecurity(HttpSecurity http, SecurityProperties properties, TokenService tokens,
-                                    UserDetailsService users) throws Exception {
+                                    UserDetailsService users, AuthenticationConfiguration authentication,
+                                    LoginThrottle throttle) throws Exception {
         ProblemEntryPoint entryPoint = new ProblemEntryPoint(properties.basicAuth());
         http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -68,7 +72,10 @@ class SecurityConfiguration {
                 // sites do not reveal the screen they were on, whatever proxy serves the application
                 .headers(headers -> headers.referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.SAME_ORIGIN)));
         if (properties.basicAuth()) {
-            http.httpBasic(basic -> basic.authenticationEntryPoint(entryPoint));
+            // not http.httpBasic(): its filter would check passwords without the limit on failed attempts
+            http.addFilterAt(new BasicAuthenticationFilter(
+                    new ThrottledAuthenticationManager(authentication.getAuthenticationManager(), throttle),
+                    entryPoint), BasicAuthenticationFilter.class);
         }
         http
                 .authorizeHttpRequests(requests -> requests

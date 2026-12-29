@@ -4,7 +4,7 @@ Use cases discovered in the PHP application (`mabecoju-php`), with where they no
 
 - **Legacy** — the PHP page or action implementing it (`presentation/<module>/...`).
 - **Use case** — the method of the application layer (`lexora-application`, package `io.lexora.application`).
-- **Endpoint** — the REST resource exposing it, as defined in the OpenAPI contract (`static/openapi/lexora_openapi_v1.yaml`). All endpoints are under `/api` and need HTTP Basic authentication.
+- **Endpoint** — the REST resource exposing it, as defined in the OpenAPI contract (`static/openapi/lexora_openapi_v1.yaml`). All endpoints are under `/api` and need a token (`POST /api/auth/login`) or, while `lexora.security.basic-auth` is on, HTTP Basic credentials; only the login and the branding are public.
 - **Grant** — the legacy page grant (`all_grants`) required, as `module:page`.
 
 The legacy application has three modules: **invoicing** (folders and what customers owe), **booking** (the office books) and **admin** (users).

@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Slows down password guessing: after {@value #MAX_FAILURES} failed logins of one user name within
+ * Slows down password guessing, by the login and by HTTP Basic: after {@value #MAX_FAILURES} failed logins of one user name within
  * {@link #WINDOW}, logins of that name are refused for {@link #PAUSE}. A successful login clears the count.
  */
 @Component
@@ -33,34 +33,39 @@ public class LoginThrottle {
 
     /** @throws DomainException TOO_MANY_ATTEMPTS while the name is paused */
     public void check(String username) {
-        Deque<Instant> recent = recent(username);
-        if (recent.size() >= MAX_FAILURES) {
-            Instant until = recent.peekLast().plus(PAUSE);
-            long seconds = Duration.between(clock.instant(), until).toSeconds();
-            if (seconds > 0) {
-                throw new DomainException(ErrorCode.TOO_MANY_ATTEMPTS, "Too many failed logins for this user name")
-                        .with("retryAfterSeconds", seconds);
-            }
+        long seconds = secondsToWait(username);
+        if (seconds > 0) {
+            throw new DomainException(ErrorCode.TOO_MANY_ATTEMPTS, "Too many failed logins for this user name")
+                    .with("retryAfterSeconds", seconds);
         }
     }
 
-    public void failed(String username) {
-        failures.computeIfAbsent(key(username), k -> new ArrayDeque<>()).addLast(clock.instant());
-    }
-
-    public void succeeded(String username) {
-        failures.remove(key(username));
-    }
-
-    private Deque<Instant> recent(String username) {
-        Deque<Instant> list = failures.getOrDefault(key(username), new ArrayDeque<>());
-        Instant from = clock.instant().minus(WINDOW);
+    /** Seconds until a login of this name is accepted again, 0 when it is not paused. */
+    public long secondsToWait(String username) {
+        Deque<Instant> list = failures.get(key(username));
+        if (list == null) {
+            return 0;
+        }
+        Instant now = clock.instant();
+        Instant from = now.minus(WINDOW);
         synchronized (list) {
             while (!list.isEmpty() && list.peekFirst().isBefore(from)) {
                 list.pollFirst();
             }
+            return list.size() < MAX_FAILURES ? 0
+                    : Math.max(0, Duration.between(now, list.peekLast().plus(PAUSE)).toSeconds());
         }
-        return list;
+    }
+
+    public void failed(String username) {
+        Deque<Instant> list = failures.computeIfAbsent(key(username), k -> new ArrayDeque<>());
+        synchronized (list) {
+            list.addLast(clock.instant());
+        }
+    }
+
+    public void succeeded(String username) {
+        failures.remove(key(username));
     }
 
     private static String key(String username) {

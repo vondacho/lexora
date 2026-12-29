@@ -18,7 +18,7 @@ lexora-infrastructure  ──>  lexora-application  ──>  lexora-domain
 | `lexora-domain` | Domain model by bounded area: `folder`, `customer`, `honorary`, `invoice`, `advance`, `ticket`, `billing`, `booking`, `template`, `settings`, `user`, `shared`. Repository interfaces (ports) live next to their aggregate. No framework. |
 | `lexora-application` | Use cases, one class per area (`InvoiceUseCases`, `DebtorUseCases`, `BookingUseCases`, ...), each public method being one use case. Read models for statements, overviews and reports. |
 | `lexora-frontend` | Angular 22 application (npm project, not a Maven module): see [its README](lexora-frontend/README.md). |
-| `lexora-infrastructure` | `persistence`: JPA entities on the legacy tables, Spring Data repositories, adapters implementing the domain ports. `web`: REST controllers implementing the API interfaces generated from the contract. `security`: HTTP Basic on `all_users`, grants as authorities. `config`: wiring of the use cases. |
+| `lexora-infrastructure` | `persistence`: JPA entities on the legacy tables, Spring Data repositories, adapters implementing the domain ports. `web`: REST controllers implementing the API interfaces generated from the contract. `security`: token login (and optional HTTP Basic for scripts) on `all_users`, grants as authorities. `config`: wiring of the use cases. |
 
 ### API contract first
 
@@ -156,7 +156,7 @@ docker run -p 8080:8080 -e LEXORA_DB_HOST=... -e LEXORA_DB_NAME=... -e LEXORA_DB
 The image builds the jar (front end included) in a first stage and runs it as a non-root user on Java 21. Settings are
 the environment variables below; images of the brand or a font are mounted, e.g. `-v /etc/lexora:/etc/lexora:ro` with
 `LEXORA_BRANDING_LOGO=file:/etc/lexora/logo.svg`. Behind a reverse proxy, forward one host to port 8080 and serve it
-over HTTPS: the login is HTTP Basic.
+over HTTPS: the login sends the password, and each call a token.
 
 ## Run on MySQL or PostgreSQL
 
@@ -202,7 +202,8 @@ upgrade as before) and answers a signed token (JWT, HS256) that the browser send
   ends the session and the login page says so;
 - `POST /api/auth/logout` ends the session on the server: its tokens are refused afterwards. A password change or a
   deleted user ends their sessions too; rights are read from the database on each call, so a change applies at once;
-- after five failed logins for one user name within 15 minutes, logins of that name wait five minutes (429);
+- after five failed logins for one user name within 15 minutes, logins of that name wait five minutes (429).
+  Failures over HTTP Basic count too, and Basic calls of that name wait as well;
 - the token holds the user name, a session id, the login time and a fingerprint of the password hash, never rights;
 - ended sessions are kept in memory, and without `token-secret` the signing key is random: a restart ends every
   session. Set `LEXORA_SECURITY_TOKEN_SECRET` to keep sessions across restarts.
