@@ -6,5 +6,6 @@ lexora-frontend/src/app/api/generated
 .git
 .idea
 .vscode
+.env
 **/*.iml
 deploy

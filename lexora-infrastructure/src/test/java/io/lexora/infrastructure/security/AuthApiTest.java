@@ -132,6 +132,25 @@ class AuthApiTest {
         }
 
         @Test
+        void basic_credentials_share_the_limit_on_failed_attempts() throws Exception {
+            for (int i = 0; i < 5; i++) {
+                mvc.perform(get("/api/me").with(httpBasic("reader", "nope")))
+                        .andExpect(status().isUnauthorized())
+                        .andExpect(jsonPath("$.code").value("BAD_CREDENTIALS"));
+            }
+            mvc.perform(get("/api/me").with(httpBasic("READER", "secret")))
+                    .andExpect(status().isTooManyRequests())
+                    .andExpect(header().string("Retry-After", "300"))
+                    .andExpect(jsonPath("$.code").value("TOO_MANY_ATTEMPTS"))
+                    .andExpect(jsonPath("$.params.retryAfterSeconds").value(300));
+            mvc.perform(post("/api/auth/login").contentType("application/json")
+                            .content("{\"username\": \"reader\", \"password\": \"secret\"}"))
+                    .andExpect(status().isTooManyRequests());
+            clock.advance(Duration.ofMinutes(6));
+            mvc.perform(get("/api/me").with(httpBasic("reader", "secret"))).andExpect(status().isOk());
+        }
+
+        @Test
         void the_session_ends_after_an_hour_without_activity() throws Exception {
             String token = login("tester", "secret");
             clock.advance(Duration.ofMinutes(59));
