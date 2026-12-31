@@ -1,4 +1,4 @@
-import { Component, computed, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, linkedSignal, output, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HonorariesService } from '../../api/generated';
 import { ChfPipe, SwissDatePipe } from '../../shared/format';
@@ -9,6 +9,11 @@ import { FolderStore } from './folder-store';
 import { Category, groupByMonth, TimelineItem } from './timeline.model';
 
 type Filter = 'all' | Category;
+
+/** The hourly rate of the settings for sessions or for other services, or one typed by hand. */
+type Tariff = 'meeting' | 'standard' | 'free';
+
+const tariffFor = (wording: string): Tariff => (/séance|session/i.test(wording) ? 'meeting' : 'standard');
 
 const FILTERS: Filter[] = ['all', 'session', 'billing', 'cash'];
 
@@ -48,13 +53,26 @@ export class Timeline {
   protected date = todayIso();
   protected minutes = 60;
   protected readonly description = signal(texts().folder.quick.defaultWordings[0]);
-  /** 'meeting' or 'standard' tariff; follows the wording until chosen by hand. */
-  protected readonly tariff = signal<'meeting' | 'standard'>('meeting');
+  /** Follows the wording, unless a rate was typed: that one stays until another is chosen or another folder is shown. */
+  protected readonly tariff = linkedSignal<number, Tariff>({
+    source: this.folderId,
+    computation: () => tariffFor(untracked(this.description)),
+  });
+  /** The rate typed by hand; null when the field was emptied. */
+  private readonly freeRate = signal<number | null>(null);
   protected readonly minutesValue = signal(60);
-  protected readonly rate = computed(() =>
-    this.tariff() === 'meeting' ? this.settings().meetingHourlyRate : this.settings().standardHourlyRate,
-  );
-  protected readonly amount = computed(() => fromCents(Math.round((toCents(this.rate()) * this.minutesValue()) / 60)));
+  protected readonly rate = computed(() => {
+    switch (this.tariff()) {
+      case 'meeting': return this.settings().meetingHourlyRate;
+      case 'standard': return this.settings().standardHourlyRate;
+      case 'free': return this.freeRate();
+    }
+  });
+  protected readonly amount = computed(() => fromCents(Math.round((toCents(this.rate() ?? 0) * this.minutesValue()) / 60)));
+  protected readonly complete = computed(() => {
+    const rate = this.rate();
+    return this.minutesValue() > 0 && rate !== null && rate >= 0;
+  });
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly saved = signal<string | null>(null);
@@ -69,7 +87,20 @@ export class Timeline {
 
   protected onDescription(text: string): void {
     this.description.set(text);
-    this.tariff.set(/séance|session/i.test(text) ? 'meeting' : 'standard');
+    if (this.tariff() !== 'free') {
+      this.tariff.set(tariffFor(text));
+    }
+  }
+
+  protected onTariff(tariff: Tariff): void {
+    // a free rate starts from the one shown
+    this.freeRate.set(this.rate());
+    this.tariff.set(tariff);
+  }
+
+  protected onRate(value: number | null): void {
+    this.freeRate.set(value);
+    this.tariff.set('free');
   }
 
   protected onMinutes(value: number | null): void {
@@ -78,7 +109,8 @@ export class Timeline {
   }
 
   protected async record(): Promise<void> {
-    if (this.saving() || this.minutesValue() <= 0 || !this.date) {
+    const hourlyRate = this.rate();
+    if (this.saving() || !this.complete() || hourlyRate === null || !this.date) {
       return;
     }
     this.saving.set(true);
@@ -91,7 +123,7 @@ export class Timeline {
           date: this.date,
           description: this.description().trim() || undefined,
           minutes: this.minutesValue(),
-          hourlyRate: this.rate(),
+          hourlyRate,
         },
       })
       .subscribe({

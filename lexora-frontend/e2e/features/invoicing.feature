@@ -18,3 +18,10 @@ Feature: From a new folder to the paid invoice
     Then the invoice is listed for the folder
     When Dana opens the invoice from the paid documents
     Then the invoice is shown in its folder
+
+  Scenario: A session at a rate typed by hand
+    Given Dana is logged in
+    When Dana opens a new folder "E2E Tarif" for Paul Rochat
+    And Dana sets the hourly rate to 180
+    And Dana records a session of 90 minutes as "Correspondance"
+    Then the folder has "270.00" to invoice
