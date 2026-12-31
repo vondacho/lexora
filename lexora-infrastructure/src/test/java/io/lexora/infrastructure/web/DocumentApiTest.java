@@ -118,15 +118,18 @@ class DocumentApiTest {
         assertThat(without).hasSize(2).noneMatch(page -> page.contains("Récépissé"));
         call(get("/api/folders/" + folderId + "/tickets"), null).andExpect(jsonPath("$", hasSize(0)));
 
-        List<String> with = pages(call(post("/api/invoices/" + invoiceId + "/document"), """
-                {"modelId": %d, "mergeAddresses": true, "qrBill": true}""".formatted(modelId)).andReturn());
+        MvcResult printed = call(post("/api/invoices/" + invoiceId + "/document"), """
+                {"modelId": %d, "mergeAddresses": true, "qrBill": true}""".formatted(modelId)).andReturn();
+        List<String> with = pages(printed);
         assertThat(with).hasSize(3);
+        // a statement of one page has both the letterhead and the footer
+        assertThat(imagesPerPage(printed).get(1)).isEqualTo(2);
         assertThat(with.get(2)).contains("Récépissé").doesNotContain("solde dû", "page 1");
     }
 
     @Test
-    void the_statement_is_numbered_and_has_the_letterhead_on_its_first_page_only() throws Exception {
-        for (int i = 1; i <= 80; i++) {
+    void the_statement_is_numbered_with_the_letterhead_on_its_first_page_and_the_footer_on_its_last() throws Exception {
+        for (int i = 1; i <= 120; i++) {
             call(post("/api/folders/" + folderId + "/honoraries"), """
                     {"date": "2026-02-01", "description": "Entretien %d", "minutes": 10, "hourlyRate": 150}""".formatted(i))
                     .andExpect(status().isCreated());
@@ -141,7 +144,7 @@ class DocumentApiTest {
         List<String> pages = pages(result);
         int perCopy = pages.size() / 2;
         int statement = perCopy - 2;
-        assertThat(statement).isGreaterThan(1);
+        assertThat(statement).isGreaterThan(2);
         List<Integer> images = imagesPerPage(result);
         // application-test.yml gives the statement another font
         assertThat(fonts(result, 0)).anyMatch(f -> f.startsWith("Helvetica")).noneMatch(f -> f.startsWith("Times"));
@@ -152,7 +155,7 @@ class DocumentApiTest {
             assertThat(images.get(letter)).isEqualTo(2);        // letterhead and footer
             for (int n = 1; n <= statement; n++) {
                 assertThat(pages.get(letter + n)).contains("page " + n + " / " + statement);
-                assertThat(images.get(letter + n)).isEqualTo(n == 1 ? 2 : 1);
+                assertThat(images.get(letter + n)).isEqualTo(n == 1 || n == statement ? 1 : 0);
             }
             assertThat(pages.get(letter + statement)).contains("solde dû");
             assertThat(pages.get(letter + statement + 1)).contains("Récépissé").doesNotContain("page ");
