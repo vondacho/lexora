@@ -5,11 +5,12 @@ import { AuthService } from '../../core/auth.service';
 import { texts } from '../../i18n/i18n';
 import { longEnough, PASSWORD_MIN_LENGTH } from '../../shared/password';
 import { problemMessage } from '../../shared/problem';
+import { SecondFactor } from './second-factor';
 
 /** "Mot de passe": every user changes their own, giving the current one. */
 @Component({
   selector: 'lx-password-page',
-  imports: [FormsModule],
+  imports: [FormsModule, SecondFactor],
   templateUrl: './password-page.html',
   styleUrl: './password-page.css',
 })

@@ -110,7 +110,7 @@ class DatabaseImportTest {
                 .containsEntry("invo_honoraries", 1L).containsEntry("book_vat_payments", 0L)
                 // the changelog ran on the source before the copy: its grant for VAT payments came along
                 .containsEntry("all_grants", 2L);
-        assertThat(copied).as("24 legacy tables, the VAT payments and the bank entries").hasSize(26);
+        assertThat(copied).as("24 legacy tables, the VAT payments, the bank entries and the two of the second factors").hasSize(28);
         try (Connection connection = target().getConnection(); Statement sql = connection.createStatement()) {
             try (ResultSet row = sql.executeQuery("SELECT fold_name, fold_date, fold_type, fold_waytoouroffice, fold_comment "
                     + "FROM invo_folders ORDER BY fold_id")) {

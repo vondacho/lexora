@@ -1,0 +1,22 @@
+# Optional second factor of the login (new in v2): the secret shared with the user's authenticator application, and the
+# hashes of the recovery codes left. User names are in lower case.
+databaseChangeLog:
+  - changeSet:
+      id: 0013-second-factors
+      author: lexora
+      changes:
+        - createTable:
+            tableName: all_users_factors
+            remarks: Authenticator applications of the users
+            columns:
+              - column: { name: fact_user_name, type: varchar(16), constraints: { primaryKey: true, nullable: false } }
+              - column: { name: fact_secret, type: varchar(32), constraints: { nullable: false }, remarks: Shared secret in base 32 }
+              - column: { name: fact_enabled, type: boolean, constraints: { nullable: false }, remarks: False until a first code is given }
+              - column: { name: fact_last_step, type: bigint, constraints: { nullable: false }, remarks: 30-second step of the last code used }
+        - createTable:
+            tableName: all_users_recovery
+            remarks: Recovery codes left, each used once
+            columns:
+              - column: { name: reco_id, type: int, autoIncrement: true, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: reco_user_name, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: reco_hash, type: varchar(64), constraints: { nullable: false }, remarks: SHA-256 }

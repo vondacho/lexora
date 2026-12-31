@@ -108,10 +108,16 @@ public enum ErrorCode {
     USER_EXISTS,
     /** {grant}: the grant is not known. */
     UNKNOWN_GRANT,
-    /** {username}: administrators may not delete their own account nor remove their own user administration. */
+    /** {username}: administrators may not delete their own account, remove their own user administration or reset their own second factor. */
     OWN_ACCESS,
     /** {min}: the new password has fewer characters. */
     PASSWORD_TOO_SHORT,
     /** The current password, asked before changing it, is wrong. */
-    WRONG_PASSWORD
+    WRONG_PASSWORD,
+    /** The password is right, and the user has a second factor: log in again with its code. */
+    SECOND_FACTOR_REQUIRED,
+    /** The code of the second factor is wrong, too old or already used. */
+    SECOND_FACTOR_WRONG,
+    /** The user already has a second factor: disable it before setting up another. */
+    SECOND_FACTOR_ACTIVE
 }

@@ -20,6 +20,7 @@ import io.lexora.application.settings.SettingsUseCases;
 import io.lexora.application.template.TemplateUseCases;
 import io.lexora.application.ticket.TicketUseCases;
 import io.lexora.application.user.PasswordHasher;
+import io.lexora.application.user.SecondFactorUseCases;
 import io.lexora.application.user.UserUseCases;
 import io.lexora.domain.advance.AdvanceRepository;
 import io.lexora.domain.advance.AdvanceRequestRepository;
@@ -36,6 +37,7 @@ import io.lexora.domain.template.DocumentModelRepository;
 import io.lexora.domain.template.WordingRepository;
 import io.lexora.domain.ticket.TicketRepository;
 import io.lexora.domain.user.GrantRepository;
+import io.lexora.domain.user.SecondFactorRepository;
 import io.lexora.domain.user.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -169,7 +171,13 @@ class UseCaseConfiguration {
     }
 
     @Bean
-    UserUseCases userUseCases(UserRepository users, GrantRepository grants, PasswordHasher passwordHasher) {
-        return new UserUseCases(users, grants, passwordHasher);
+    UserUseCases userUseCases(UserRepository users, GrantRepository grants, PasswordHasher passwordHasher,
+                              SecondFactorRepository secondFactors) {
+        return new UserUseCases(users, grants, passwordHasher, secondFactors);
+    }
+
+    @Bean
+    SecondFactorUseCases secondFactorUseCases(SecondFactorRepository secondFactors, Clock clock) {
+        return new SecondFactorUseCases(secondFactors, clock);
     }
 }

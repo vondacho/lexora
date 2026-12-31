@@ -1,0 +1,6 @@
+:host { display: block; margin-top: 20px; }
+h2, p { margin: 0; }
+.qr { width: 200px; height: 200px; border: 1px solid var(--border); border-radius: var(--radius); }
+.secret { overflow-wrap: anywhere; }
+.codes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin: 0; padding: 0; list-style: none; }
+.actions { display: flex; gap: 10px; }

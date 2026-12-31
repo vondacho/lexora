@@ -26,6 +26,9 @@
                   <span class="who">
                     <span class="name">{{ displayName(u) }}</span>
                     <span class="login mono">{{ u.username }}@if (u.username === me()) { · {{ tx().users.you }}}</span>
+                    @if (u.secondFactor) {
+                      <span class="muted small">{{ tx().users.secondFactor }}</span>
+                    }
                     @if (u.outdatedPassword) {
                       <span class="outdated" [title]="tx().users.outdatedHelp">{{ tx().users.outdated }}</span>
                     }
@@ -126,6 +129,16 @@
                 }
               </div>
             </section>
+
+            @if (hasSecondFactor() && !isMe()) {
+              <section class="card part" aria-labelledby="factor-title">
+                <h2 id="factor-title">{{ tx().users.factorTitle }}</h2>
+                <p class="muted note">{{ tx().users.factorHelp }}</p>
+                <div class="actions">
+                  <button type="button" class="btn" [disabled]="busy()" (click)="resetSecondFactor()">{{ tx().users.factorReset }}</button>
+                </div>
+              </section>
+            }
 
             <section class="card part danger" aria-labelledby="delete-title">
               <h2 id="delete-title">{{ tx().users.deleteUser }}</h2>

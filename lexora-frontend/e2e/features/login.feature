@@ -36,3 +36,15 @@ Feature: Logging in
     When Dana logs out
     And Dana logs in as "lea" with the password "second long password"
     Then Dana is on "/a-traiter"
+
+  Scenario: A user protects their account with a second factor
+    Given Dana has a colleague "max" with the password "first long password"
+    When Dana logs in as "max" with the password "first long password"
+    And Dana sets up her authenticator app with the password "first long password"
+    And Dana logs out
+    And Dana logs in as "max" with the password "first long password"
+    Then Dana is asked for the code of her app
+    When Dana gives the code "000"
+    Then Dana sees the error "Ce code est incorrect ou déjà utilisé. Attendez le suivant et réessayez."
+    When Dana gives a recovery code
+    Then Dana is on "/a-traiter"

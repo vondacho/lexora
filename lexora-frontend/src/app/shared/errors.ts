@@ -118,9 +118,12 @@ export const ERROR_MESSAGES_FR: Record<Problem.CodeEnum, Translate> = {
   BANK_RECEIPT_INVALID: () => 'Un encaissement demande une date et un montant supérieur à zéro.',
   USER_EXISTS: (p) => `L’utilisateur « ${v(p, 'username')} » existe déjà.`,
   UNKNOWN_GRANT: (p) => `Le droit « ${v(p, 'grant')} » n’existe pas.`,
-  OWN_ACCESS: () => 'Vous ne pouvez ni supprimer votre propre compte ni retirer votre droit de gérer les utilisateurs.',
+  OWN_ACCESS: () => 'Vous ne pouvez ni supprimer votre propre compte, ni retirer votre droit de gérer les utilisateurs, ni réinitialiser votre double authentification.',
   PASSWORD_TOO_SHORT: (p) => `Le mot de passe a au moins ${v(p, 'min')} caractères.`,
   WRONG_PASSWORD: () => 'Le mot de passe actuel est incorrect.',
+  SECOND_FACTOR_REQUIRED: () => 'Indiquez le code de votre application d’authentification.',
+  SECOND_FACTOR_WRONG: () => 'Ce code est incorrect ou déjà utilisé. Attendez le suivant et réessayez.',
+  SECOND_FACTOR_ACTIVE: () => 'La double authentification est déjà active.',
 };
 
 const NAMES_EN: Record<string, string> = {
@@ -217,9 +220,12 @@ export const ERROR_MESSAGES_EN: Record<Problem.CodeEnum, Translate> = {
   BANK_RECEIPT_INVALID: () => 'A receipt needs a date and an amount above zero.',
   USER_EXISTS: (p) => `The user “${v(p, 'username')}” already exists.`,
   UNKNOWN_GRANT: (p) => `The grant “${v(p, 'grant')}” does not exist.`,
-  OWN_ACCESS: () => 'You cannot delete your own account nor remove your own right to manage users.',
+  OWN_ACCESS: () => 'You cannot delete your own account, remove your own right to manage users or reset your own two-factor login.',
   PASSWORD_TOO_SHORT: (p) => `A password has at least ${v(p, 'min')} characters.`,
   WRONG_PASSWORD: () => 'The current password is wrong.',
+  SECOND_FACTOR_REQUIRED: () => 'Enter the code from your authenticator app.',
+  SECOND_FACTOR_WRONG: () => 'This code is wrong or already used. Wait for the next one and try again.',
+  SECOND_FACTOR_ACTIVE: () => 'Two-factor login is already on.',
 };
 
 /** The text of a problem returned by the API in the current language, or null when it carries no known code. */

@@ -214,6 +214,11 @@ upgrade as before) and answers a signed token (JWT, HS256) that the browser send
 - ended sessions are kept in memory, and without `token-secret` the signing key is random: a restart ends every
   session. Set `LEXORA_SECURITY_TOKEN_SECRET` to keep sessions across restarts.
 
+Each user may add a second factor from their name in the header: a code of an authenticator application (TOTP), or one
+of ten recovery codes, is then asked after the password, and HTTP Basic is refused for them. Someone who lost both asks an
+administrator (Users screen, "Réinitialiser"). If the only administrator is locked out, delete their row, in lower case, from
+`all_users_factors`. The codes depend on the time: the server's clock must be right.
+
 HTTP Basic stays accepted for scripts and curl while `lexora.security.basic-auth` is true; set it to `false` in
 production when no script needs it.
 

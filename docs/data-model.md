@@ -70,6 +70,8 @@ There are **no foreign keys** in the database (the legacy tables were MyISAM); t
 | `book_vat_payments` | `VatPaymentEntity` | `VatPayment` | New in v2 (change 0005): VAT paid per period with the money received and the net tax rate at the time of payment. Exact decimals, not floats. Periods do not overlap (checked by the application). `vat_expense_id` (change 0006) links the office expense (`book_payments`, kind 1) booked for the payment; null for payments recorded before. |
 | `invo_bank_entries` | `BankEntryEntity` | — (`ImportedBankEntries`) | New in v2 (change 0007): bank transactions imported from camt.054 notifications, by the bank's reference (`bank_ref`, unique), so that a notification imported twice books nothing twice. |
 | `all_users` | `UserEntity` | `User` | `user_pswd`: unsalted MD5 (legacy) or `{bcrypt}...`. |
+| `all_users_factors` | `SecondFactorEntity` | `SecondFactor` | New in v2. `fact_secret` is stored as is, since the server needs it to compute the codes: whoever reads the database can compute them too, but still needs the password. |
+| `all_users_recovery` | `RecoveryCodeEntity` | — | New in v2. SHA-256 of the recovery codes left; a used code is deleted. |
 | `all_grants` | `GrantEntity` | `Grant` | |
 | `invo_invoices_tickets` | `LegacyInvoiceTicketEntity` (read-only) | — | ~4'700 rows in 2023, no longer used by the PHP code. Copied into `invo_tickets.tick_invo_id` (change 0004). |
 | `invo_requests_tickets` | `LegacyRequestTicketEntity` (read-only) | — | ~570 rows in 2023, no longer used. Copied into `invo_tickets.tick_req_id` (change 0004). |
