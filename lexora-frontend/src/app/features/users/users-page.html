@@ -26,6 +26,9 @@
                   <span class="who">
                     <span class="name">{{ displayName(u) }}</span>
                     <span class="login mono">{{ u.username }}@if (u.username === me()) { · {{ tx().users.you }}}</span>
+                    @if (u.outdatedPassword) {
+                      <span class="outdated" [title]="tx().users.outdatedHelp">{{ tx().users.outdated }}</span>
+                    }
                   </span>
                 </button>
               </li>

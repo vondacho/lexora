@@ -37,7 +37,7 @@ class UserController implements UsersApi {
     @Override
     @PreAuthorize(Permissions.ADMIN_USERS)
     public List<UserSummaryDto> listUsers() {
-        return Json.map(users.listUsers(), UserController::toSummary);
+        return Json.map(users.listUsers(), u -> toSummary(u).outdatedPassword(users.hasOutdatedPassword(u)));
     }
 
     @Override

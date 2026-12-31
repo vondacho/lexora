@@ -295,13 +295,25 @@ class AuthApiTest {
     }
 
     @Nested
-    @SpringBootTest(properties = {"lexora.security.basic-auth=false", "lexora.security.allowed-origins="})
+    @SpringBootTest(properties = {"lexora.security.basic-auth=false", "lexora.security.allowed-origins=",
+            "lexora.security.legacy-password-hashing=false"})
     @AutoConfigureMockMvc
     @ActiveProfiles("test")
     class WithoutBasic {
 
         @Autowired
         MockMvc mvc;
+
+        @Test
+        void shows_who_still_has_a_password_of_the_php_application() throws Exception {
+            String body = mvc.perform(post("/api/auth/login").contentType("application/json")
+                            .content("{\"username\": \"tester\", \"password\": \"secret\"}"))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            // the login has just replaced the hash of tester
+            mvc.perform(get("/api/users").header("Authorization", "Bearer " + JsonPath.read(body, "$.token")))
+                    .andExpect(jsonPath("$[?(@.username == 'tester')].outdatedPassword").value(false))
+                    .andExpect(jsonPath("$[?(@.username == 'reader')].outdatedPassword").value(true));
+        }
 
         @Test
         void no_other_site_may_call_the_api_when_no_origin_is_allowed() throws Exception {

@@ -171,7 +171,7 @@ export class UsersPage {
         }),
       );
       this.setDetail(saved);
-      this.users.update((list) => list.map((u) => (sameUser(u.username, saved.username) ? { ...u, ...saved } : u)));
+      this.users.update((list) => list.map((u) => (sameUser(u.username, saved.username) ? { ...u, ...saved, outdatedPassword: u.outdatedPassword && !withPassword } : u)));
       this.message.set({ text: withPassword ? texts().users.passwordChanged : texts().users.saved, ok: true });
     } catch (e) {
       this.message.set({ text: problemMessage(e), ok: false });

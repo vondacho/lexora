@@ -134,27 +134,51 @@ deletes those older than `BACKUP_KEEP_DAYS` (30). Neither dump stops the applica
 
 - **Backup now:** `docker compose exec backup /bin/bash /backup.sh now`.
 - **Off-site:** copy the backup folder off the server every day, to a NAS or a cloud storage (rclone, rsync…). A backup on the same disk does not survive the disk.
-- **Restore:**
+- **Restore** an encrypted dump by decrypting it on the way (it asks for the passphrase). For a dump in clear, use
+  `cat <file>` instead of the `openssl` command:
 
   ```bash
+  decrypt() { openssl cms -decrypt -binary -inform DER -inkey lexora-backup.key -in "$1"; }
   docker compose stop lexora
   # MySQL
-  gunzip -c backups/lexora-2026-11-01-0230.sql.gz | docker compose exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" lexora'
+  decrypt backups/<file>.sql.gz.cms | gunzip | docker compose exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" lexora'
   # PostgreSQL
-  docker compose exec backup pg_restore --dbname=lexora --clean --if-exists --no-owner --single-transaction /backups/lexora-2026-11-01-0230.dump
+  decrypt backups/<file>.dump.cms | docker compose exec -T backup pg_restore --dbname=lexora --clean --if-exists --no-owner --single-transaction
   docker compose start lexora
   ```
+
+  The private key only comes to the server for a restore, or decrypt on the workstation and pipe through `ssh`.
 
 - **Test a restore** once a month into a scratch database, compare a few counts with `lexora`, then drop it:
 
   ```bash
   # MySQL
   docker compose exec mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE restore_test"'
-  gunzip -c backups/<file> | docker compose exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" restore_test'
+  decrypt backups/<file> | gunzip | docker compose exec -T mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" restore_test'
   # PostgreSQL
   docker compose exec postgres createdb -U lexora restore_test
-  docker compose exec backup pg_restore --dbname=restore_test --no-owner /backups/<file>
+  decrypt backups/<file> | docker compose exec -T backup pg_restore --dbname=restore_test --no-owner
   ```
+
+### Encrypted backups
+
+The dumps hold everything the office knows about its clients. With a public key, each one is encrypted as it is
+written (`.cms` is added to its name), and only the private key reads it again. Without one, the backups are written in
+clear and their log says so.
+
+1. **Create the key pair** on a workstation, with OpenSSL 3 (`openssl version`; not the LibreSSL of macOS). It asks for
+   a passphrase:
+
+   ```bash
+   openssl req -x509 -newkey rsa:4096 -days 36500 -subj "/CN=Lexora backups" -keyout lexora-backup.key -out backup.crt
+   ```
+
+2. **Keep `lexora-backup.key` and its passphrase off the server**, in two places, e.g. a password manager and a safe.
+   **Without them the encrypted backups are lost for good.**
+3. Put `backup.crt` in `deploy/compose/config/`. The next backup uses it.
+4. **Back up now, then decrypt and restore that dump** (below) before relying on it.
+
+Dumps written before stay in clear until they are `BACKUP_KEEP_DAYS` old; delete them once an encrypted one is verified.
 
 ## Update
 

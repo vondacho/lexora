@@ -40,6 +40,8 @@ services:
       TZ: Europe/Zurich
     volumes:
       - ./backup/mysql.sh:/backup.sh:ro
+      # backup.crt, the public key encrypting the dumps
+      - ./config:/etc/lexora:ro
       - ${LEXORA_BACKUP_DIR:-./backups}:/backups
 
 volumes:

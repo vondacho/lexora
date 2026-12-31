@@ -258,20 +258,61 @@ Neither dump stops the application.
   kubectl -n lexora cp lexora-backup-shell:/backups/<file> ./<file>
   ```
 
-- **Restore** (with the backup shell running):
+- **Restore** (with the backup shell running). Copy the dump to the workstation as above, and decrypt it on the way (it
+  asks for the passphrase). For a dump in clear, use `cat <file>` instead of the `openssl` command:
 
   ```bash
+  decrypt() { openssl cms -decrypt -binary -inform DER -inkey lexora-backup.key -in "$1"; }
   kubectl -n lexora scale deployment/lexora --replicas=0
   # PostgreSQL
-  kubectl -n lexora exec lexora-backup-shell -- sh -c \
-    'pg_restore --dbname="${LEXORA_DB_URL#jdbc:}" --clean --if-exists --no-owner --single-transaction /backups/<file>.dump'
+  decrypt <file>.dump.cms | kubectl -n lexora exec -i lexora-backup-shell -- sh -c \
+    'pg_restore --dbname="${LEXORA_DB_URL#jdbc:}" --clean --if-exists --no-owner --single-transaction'
   # MySQL
-  kubectl -n lexora exec lexora-backup-shell -- sh -c 'gunzip -c /backups/<file>.sql.gz | mysql -h lexora-mysql -u root lexora'
+  decrypt <file>.sql.gz.cms | gunzip | kubectl -n lexora exec -i lexora-backup-shell -- mysql -h lexora-mysql -u root lexora
   kubectl -n lexora scale deployment/lexora --replicas=1
   ```
 
-- **Test a restore** once a month into a scratch database, check a few counts, then drop it. With PostgreSQL, create it with `CREATE DATABASE restore_test OWNER lexora …` as in step 1, then `pg_restore --dbname=…/restore_test`. With MySQL, `CREATE DATABASE restore_test` from the backup shell, then `gunzip -c … | mysql -h lexora-mysql -u root restore_test`.
+- **Test a restore** once a month into a scratch database, check a few counts, then drop it. With PostgreSQL, create it with `CREATE DATABASE restore_test OWNER lexora …` as in step 1, then restore as above with `restore_test` in the URL. With MySQL, `CREATE DATABASE restore_test` from the backup shell, then restore as above into `restore_test`.
 - When done: `kubectl -n lexora delete pod lexora-backup-shell`.
+
+### Encrypted backups
+
+The dumps hold everything the office knows about its clients. With a public key, each one is encrypted as it is
+written (`.cms` is added to its name), and only the private key reads it again. Without one, the backups are written in
+clear and their log says so.
+
+1. **Create the key pair** on a workstation, with OpenSSL 3 (`openssl version`; not the LibreSSL of macOS). It asks for
+   a passphrase:
+
+   ```bash
+   openssl req -x509 -newkey rsa:4096 -days 36500 -subj "/CN=Lexora backups" -keyout lexora-backup.key -out backup.crt
+   ```
+
+2. **Keep `lexora-backup.key` and its passphrase off the server**, in two places, e.g. a password manager and a safe.
+   **Without them the encrypted backups are lost for good.**
+3. Give the public key to the cluster:
+
+   ```bash
+   kubectl -n lexora create configmap lexora-backup-key --from-file=backup.crt
+   ```
+
+4. **Back up now, then decrypt and restore that dump** (below) before relying on it.
+
+Dumps written before stay in clear until they are 30 days old; delete them once an encrypted one is verified.
+
+### Encrypted connection to PostgreSQL
+
+The driver encrypts the connection when the server offers it, and goes on in clear when it does not. See which:
+
+```bash
+kubectl -n lexora exec lexora-backup-shell -- sh -c \
+  'psql "${LEXORA_DB_URL#jdbc:}" -c "SELECT ssl, version, cipher FROM pg_stat_ssl WHERE pid = pg_backend_pid()"'
+```
+
+When `ssl` is `t`, refuse to go on without it: add `?sslmode=require` to `LEXORA_DB_URL` (the application and the
+backups both read it), apply, and restart the application. When it is `f`, turn TLS on in PostgreSQL first
+(`ssl = on`, with a certificate). `require` encrypts without checking who answers; `verify-full` checks it too, and needs
+the server's CA certificate.
 
 ## Operate
 

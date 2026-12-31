@@ -17,4 +17,9 @@ class PasswordHasherAdapter implements PasswordHasher {
     public String hash(String rawPassword) {
         return encoder.encode(rawPassword);
     }
+
+    @Override
+    public boolean isOutdated(String hash) {
+        return hash != null && !hash.isBlank() && encoder.upgradeEncoding(hash);
+    }
 }

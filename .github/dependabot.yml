@@ -1,0 +1,10 @@
+# Updates of the CI actions, which are pinned to a commit. Security updates of the libraries come on their own.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

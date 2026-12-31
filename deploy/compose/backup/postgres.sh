@@ -9,12 +9,21 @@ set -euo pipefail
 at="${BACKUP_AT:-02:30}"
 keep="${BACKUP_KEEP_DAYS:-30}"
 
+# encrypts with the office's public key when there is one (docs, "Encrypted backups"): only its private key, kept
+# elsewhere, reads the dump again
+cert=/etc/lexora/backup.crt
+encrypt() {
+  if [ -f "$cert" ]; then openssl cms -encrypt -binary -stream -aes-256-gcm -outform DER -recip "$cert"; else cat; fi
+}
+suffix=""
+if [ -f "$cert" ]; then suffix=.cms; else echo "WARNING: no $cert, the backups are NOT encrypted" >&2; fi
+
 backup() {
-  local file="/backups/lexora-$(date +%F-%H%M).dump"
+  local file="/backups/lexora-$(date +%F-%H%M).dump$suffix"
   # a consistent snapshot without stopping the application
-  pg_dump --format=custom --no-owner --file="$file.part"
+  pg_dump --format=custom --no-owner | encrypt > "$file.part"
   mv "$file.part" "$file"
-  find /backups -name 'lexora-*.dump' -mtime +"$keep" -delete
+  find /backups -name 'lexora-*.dump*' -mtime +"$keep" -delete
   echo "$(date '+%F %T') backup written: $file ($(du -h "$file" | cut -f1))"
 }
 
@@ -29,5 +38,6 @@ while true; do
   next=$(date -d "today $at" +%s)
   [ "$next" -le "$now" ] && next=$(date -d "tomorrow $at" +%s)
   sleep $((next - now))
-  backup || echo "$(date '+%F %T') backup FAILED" >&2
+  # a process of its own: in "backup || …" bash would go on after a failed dump
+  /bin/bash "$0" now || echo "$(date '+%F %T') backup FAILED" >&2
 done
