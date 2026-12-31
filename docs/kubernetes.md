@@ -98,7 +98,7 @@ kubectl -n lexora rollout status deployment/lexora --timeout=5m
 kubectl -n lexora logs deployment/lexora | grep -E 'ChangeSet|Started LexoraApplication'
 ```
 
-At its first start, the application creates the 26 tables in the empty database: the change sets run, then
+At its first start, the application creates the 28 tables in the empty database: the change sets run, then
 `Started LexoraApplication`. With MySQL it waits for `lexora-mysql-0` first, restarting meanwhile.
 
 ### 4. DNS and certificate
@@ -168,10 +168,24 @@ kubectl -n lexora logs -f deployment/lexora           # from "0001 … MARK_RAN"
 ### With PostgreSQL
 
 1. **Stop Lexora** and make sure its database is empty. A test import or a first user would make the import refuse it.
-   To empty it, drop and recreate the database as in step 1 of the install. Lexora creates the tables again at its next start.
 
    ```bash
    kubectl -n lexora scale deployment/lexora --replicas=0
+   ```
+
+   If it holds anything, back it up ("Backup now", below), start the backup shell, then empty every table. **This deletes
+   all the data in Lexora:**
+
+   ```bash
+   kubectl -n lexora apply -f deploy/k8s/postgresql/tools/backup-shell.yaml
+   kubectl -n lexora wait --for=condition=Ready pod/lexora-backup-shell
+   kubectl -n lexora exec -i lexora-backup-shell -- sh -c 'psql -v ON_ERROR_STOP=1 "${LEXORA_DB_URL#jdbc:}"' <<'SQL'
+   DO $$
+   BEGIN
+     EXECUTE (SELECT 'TRUNCATE ' || string_agg(format('%I', tablename), ', ') || ' RESTART IDENTITY'
+              FROM pg_tables WHERE schemaname = current_schema() AND tablename NOT LIKE 'databasechangelog%');
+   END $$;
+   SQL
    ```
 
 2. **Start the temporary MySQL** and load the dump into it:
@@ -197,7 +211,7 @@ kubectl -n lexora logs -f deployment/lexora           # from "0001 … MARK_RAN"
    What the import does, in order:
    - It creates the tables in PostgreSQL, if they are not there yet.
    - It applies the changelog to the MySQL copy: the slip links and the data corrections of 2026-11-01, as Lexora does on MySQL.
-   - It copies every table in one transaction. The log lists the rows per table and ends with `Import done: … rows in 26 tables`.
+   - It copies every table in one transaction. The log lists the rows per table and ends with `Import done: … rows in 28 tables`.
 
    On any error nothing is written to PostgreSQL. Fix the cause, then `kubectl delete -k deploy/k8s/postgresql/switch-over` and start again at step 2.
 

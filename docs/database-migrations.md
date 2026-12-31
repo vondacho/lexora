@@ -53,7 +53,7 @@ the data is untouched, and a second run does nothing.
 
 ## PostgreSQL
 
-On an empty PostgreSQL database the changelog creates the same 26 tables: `0001-legacy-schema-postgresql` runs instead
+On an empty PostgreSQL database the changelog creates the same 28 tables: `0001-legacy-schema-postgresql` runs instead
 of the MySQL baseline, and `0012` is skipped. Type mapping: `int(11) AUTO_INCREMENT` to `SERIAL`, `tinyint(1)` flags to
 `BOOLEAN`, other `tinyint` to `SMALLINT`, `float` to `REAL`, `text` to `TEXT`. Names are unquoted, so PostgreSQL folds
 them to lower case (`fold_waytoouroffice`), and so does Hibernate's SQL.
