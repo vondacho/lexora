@@ -4,9 +4,12 @@ import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -74,6 +77,7 @@ class AuthApiTest {
     @ActiveProfiles("test")
     @Import(Clocks.class)
     @DirtiesContext
+    @ExtendWith(OutputCaptureExtension.class)
     class Tokens {
 
         @Autowired
@@ -194,17 +198,87 @@ class AuthApiTest {
         void a_password_change_or_a_deleted_user_ends_the_sessions() throws Exception {
             mvc.perform(post("/api/users").with(httpBasic("tester", "secret")).contentType("application/json")
                     .content("""
-                            {"username": "tokenuser", "password": "pw-1", "shortcut": "tu"}"""))
+                            {"username": "tokenuser", "password": "first-password", "shortcut": "tu"}"""))
                     .andExpect(status().isCreated());
-            String token = login("tokenuser", "pw-1");
+            String token = login("tokenuser", "first-password");
             me(token).andExpect(status().isOk());
             mvc.perform(put("/api/users/tokenuser").with(httpBasic("tester", "secret")).contentType("application/json")
-                    .content("{\"password\": \"pw-2\"}")).andExpect(status().isOk());
+                    .content("{\"password\": \"second-password\"}")).andExpect(status().isOk());
             me(token).andExpect(status().isUnauthorized());
-            String again = login("tokenuser", "pw-2");
+            String again = login("tokenuser", "second-password");
             mvc.perform(delete("/api/users/tokenuser").with(httpBasic("tester", "secret")))
                     .andExpect(status().isNoContent());
             me(again).andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void a_user_changes_their_own_password() throws Exception {
+            mvc.perform(post("/api/users").with(httpBasic("tester", "secret")).contentType("application/json")
+                    .content("""
+                            {"username": "ownpw", "password": "first-password", "shortcut": "op"}"""))
+                    .andExpect(status().isCreated());
+            String token = login("ownpw", "first-password");
+            change(token, "wrong", "second-password").andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("WRONG_PASSWORD"));
+            change(token, "first-password", "short").andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("PASSWORD_TOO_SHORT"));
+            me(token).andExpect(status().isOk());
+            String body = change(token, "first-password", "second-password").andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            me(token).andExpect(status().isUnauthorized());
+            me(JsonPath.read(body, "$.token")).andExpect(status().isOk());
+            String again = login("ownpw", "second-password");
+            for (int i = 0; i < 5; i++) {
+                change(again, "wrong", "third-password").andExpect(status().isUnprocessableContent());
+            }
+            change(again, "second-password", "third-password").andExpect(status().isTooManyRequests());
+            mvc.perform(put("/api/auth/password").contentType("application/json").content("{}"))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        ResultActions change(String token, String current, String next) throws Exception {
+            return mvc.perform(put("/api/auth/password").header("Authorization", "Bearer " + token)
+                    .contentType("application/json")
+                    .content("{\"currentPassword\": \"" + current + "\", \"newPassword\": \"" + next + "\"}"));
+        }
+
+        @Test
+        void many_failures_from_one_address_pause_it_whatever_the_names() throws Exception {
+            for (int i = 0; i < 30; i++) {
+                loginFrom("203.0.113.7", "nobody" + i, "nope").andExpect(status().isUnauthorized());
+            }
+            loginFrom("203.0.113.7", "tester", "secret").andExpect(status().isTooManyRequests())
+                    .andExpect(jsonPath("$.code").value("TOO_MANY_ATTEMPTS"));
+            loginFrom("203.0.113.8", "tester", "secret").andExpect(status().isOk());
+            clock.advance(Duration.ofMinutes(6));
+            loginFrom("203.0.113.7", "tester", "secret").andExpect(status().isOk());
+        }
+
+        ResultActions loginFrom(String address, String user, String password) throws Exception {
+            return mvc.perform(post("/api/auth/login").with(request -> {
+                request.setRemoteAddr(address);
+                return request;
+            }).contentType("application/json")
+                    .content("{\"username\": \"" + user + "\", \"password\": \"" + password + "\"}"));
+        }
+
+        @Test
+        void logs_the_logins_but_no_unknown_name(CapturedOutput output) throws Exception {
+            login("tester", "secret");
+            loginFrom("203.0.113.9", "tester", "nope");
+            loginFrom("203.0.113.9", "MyPassw0rd", "nope");
+            org.assertj.core.api.Assertions.assertThat(output.getAll())
+                    .contains("Login: user tester from 127.0.0.1")
+                    .contains("Login failed: user tester from 203.0.113.9")
+                    .contains("Login failed: unknown user name from 203.0.113.9")
+                    .doesNotContain("MyPassw0rd");
+        }
+
+        @Test
+        void pages_run_only_their_own_scripts() throws Exception {
+            mvc.perform(get("/")).andExpect(header().string("Content-Security-Policy",
+                    org.hamcrest.Matchers.containsString("script-src 'self';")));
+            mvc.perform(get("/scalar")).andExpect(header().doesNotExist("Content-Security-Policy"));
         }
 
         @Test
@@ -221,13 +295,19 @@ class AuthApiTest {
     }
 
     @Nested
-    @SpringBootTest(properties = "lexora.security.basic-auth=false")
+    @SpringBootTest(properties = {"lexora.security.basic-auth=false", "lexora.security.allowed-origins="})
     @AutoConfigureMockMvc
     @ActiveProfiles("test")
     class WithoutBasic {
 
         @Autowired
         MockMvc mvc;
+
+        @Test
+        void no_other_site_may_call_the_api_when_no_origin_is_allowed() throws Exception {
+            mvc.perform(get("/api/branding").header("Origin", "http://localhost:4200")).andExpect(status().isForbidden());
+            mvc.perform(get("/api/branding").header("Origin", "http://localhost")).andExpect(status().isOk());
+        }
 
         @Test
         void basic_credentials_are_refused() throws Exception {

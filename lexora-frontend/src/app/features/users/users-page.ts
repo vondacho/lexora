@@ -6,6 +6,7 @@ import { firstValueFrom, forkJoin, map, Observable } from 'rxjs';
 import { User, UserSummary, UsersService } from '../../api/generated';
 import { AuthService } from '../../core/auth.service';
 import { texts } from '../../i18n/i18n';
+import { longEnough, PASSWORD_MIN_LENGTH } from '../../shared/password';
 import { problemMessage } from '../../shared/problem';
 import { displayName, GrantGroup, grantGroups, sameUser, USER_ADMIN } from './users.model';
 
@@ -37,6 +38,8 @@ export class UsersPage {
   protected readonly tx = texts;
   protected readonly allowed = this.auth.hasGrant(USER_ADMIN);
   protected readonly displayName = displayName;
+  protected readonly longEnough = longEnough;
+  protected readonly passwordMin = PASSWORD_MIN_LENGTH;
 
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly users = signal<UserSummary[]>([]);

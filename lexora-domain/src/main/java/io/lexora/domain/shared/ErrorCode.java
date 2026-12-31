@@ -18,7 +18,7 @@ public enum ErrorCode {
     UNAUTHENTICATED,
     /** Unknown user name or wrong password. */
     BAD_CREDENTIALS,
-    /** {retryAfterSeconds}: too many failed logins for this user name; wait before trying again. */
+    /** {retryAfterSeconds}: too many failed logins for this user name or from this address; wait before trying again. */
     TOO_MANY_ATTEMPTS,
     /** The token has expired (idle or maximum duration), the session was ended, or the password changed. */
     SESSION_ENDED,
@@ -109,5 +109,9 @@ public enum ErrorCode {
     /** {grant}: the grant is not known. */
     UNKNOWN_GRANT,
     /** {username}: administrators may not delete their own account nor remove their own user administration. */
-    OWN_ACCESS
+    OWN_ACCESS,
+    /** {min}: the new password has fewer characters. */
+    PASSWORD_TOO_SHORT,
+    /** The current password, asked before changing it, is wrong. */
+    WRONG_PASSWORD
 }

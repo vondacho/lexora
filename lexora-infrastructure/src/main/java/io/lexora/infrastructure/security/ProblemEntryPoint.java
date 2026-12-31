@@ -13,7 +13,8 @@ import java.io.IOException;
 /**
  * The 401 of the API, as a problem detail with a code the clients translate: {@code SESSION_ENDED} for a token
  * that is no longer valid, {@code BAD_CREDENTIALS} for wrong Basic credentials, {@code UNAUTHENTICATED} without
- * either. A user name paused after too many failed attempts gets a 429 {@code TOO_MANY_ATTEMPTS}. Browsers get a Basic challenge only when Basic is on and the call is not made by the web application
+ * either. A user name or address paused after too many failed attempts gets a 429 {@code TOO_MANY_ATTEMPTS}.
+ * Browsers get a Basic challenge only when Basic is on and the call is not made by the web application
  * ({@code X-Requested-With}), so it never shows its own login popup.
  */
 class ProblemEntryPoint implements AuthenticationEntryPoint {
@@ -27,7 +28,7 @@ class ProblemEntryPoint implements AuthenticationEntryPoint {
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException failure)
             throws IOException {
-        if (failure instanceof ThrottledAuthenticationManager.TooManyAttemptsException paused) {
+        if (failure instanceof LoginGuard.TooManyAttemptsException paused) {
             long seconds = paused.retryAfterSeconds();
             response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(seconds));
             write(request, response, 429, "Too many attempts", paused.getMessage(), ErrorCode.TOO_MANY_ATTEMPTS,

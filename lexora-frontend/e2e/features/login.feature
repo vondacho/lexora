@@ -25,3 +25,14 @@ Feature: Logging in
     And Dana notes her session token
     When Dana logs out
     Then the server refuses the noted token
+
+  Scenario: A user changes their own password
+    Given Dana has a colleague "lea" with the password "first long password"
+    When Dana logs in as "lea" with the password "first long password"
+    And Dana changes her password from "not the password" to "second long password"
+    Then Dana sees the error "Le mot de passe actuel est incorrect."
+    When Dana changes her password from "first long password" to "second long password"
+    Then Dana is told "Votre mot de passe est changé."
+    When Dana logs out
+    And Dana logs in as "lea" with the password "second long password"
+    Then Dana is on "/a-traiter"
