@@ -116,7 +116,7 @@ The import does three things:
 - it applies the changelog to the MySQL copy (the same corrections as above);
 - it copies every table in one transaction, then exits.
 
-Its log lists the rows per table and ends with `Import done: … rows in 26 tables`. On any error, nothing is written to
+Its log lists the rows per table and ends with `Import done: … rows in 28 tables`. On any error, nothing is written to
 PostgreSQL. Afterwards:
 
 ```bash
