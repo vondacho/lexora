@@ -16,6 +16,7 @@ export const FolderScreen = {
 export const QuickEntry = {
   minutes: () => PageElement.located(By.id('q-min')).describedAs('the minutes of the session'),
   wording: () => PageElement.located(By.id('q-label')).describedAs('the wording of the session'),
+  rate: () => PageElement.located(By.id('q-rate')).describedAs('the hourly rate of the session'),
   amount: () => PageElement.located(By.css('.quick .total')).describedAs('the amount of the session'),
   add: () => PageElement.located(By.role('button', { name: 'Ajouter la séance' })).describedAs('the « Ajouter la séance » button'),
   saved: () => PageElement.located(By.css('.quick ~ .saved')).describedAs('the confirmation of the session'),

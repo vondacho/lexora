@@ -3,7 +3,7 @@ import { containAtLeastOneItemThat, Ensure, equals, includes, isPresent, matches
 import { type Actor, actorInTheSpotlight, notes } from '@serenity-js/core';
 import { Click, Navigate, Text } from '@serenity-js/web';
 import { arrangeARequestPaidWithASlip, LogInToTheApi } from '../screenplay/tasks/api';
-import { CorrectTheInvoice, IssueTheInvoice, OpenANewFolder, OpenTheItem, PrintTheSelectedDocument, RecordACashPayment, RecordASession, ReopenTheDocument, SettleTheDocument } from '../screenplay/tasks/folders';
+import { CorrectTheInvoice, IssueTheInvoice, OpenANewFolder, OpenTheItem, PrintTheSelectedDocument, RecordACashPayment, RecordASession, ReopenTheDocument, SetTheHourlyRate, SettleTheDocument } from '../screenplay/tasks/folders';
 import type { OfficeNotes } from '../screenplay/tasks/notes';
 import { CurrentPath } from '../screenplay/questions/browser';
 import { FolderScreen, ItemDetail, TicketsPanel } from '../screenplay/ui/folder';
@@ -21,6 +21,8 @@ When('{actor} opens a new folder {string} for {word} {word}', (actor: Actor, nam
 When('{actor} records a session of {int} minutes as {string}', (actor: Actor, minutes: number, wording: string) =>
   actor.attemptsTo(RecordASession.of(minutes).as(wording)),
 );
+
+When('{actor} sets the hourly rate to {int}', (actor: Actor, rate: number) => actor.attemptsTo(SetTheHourlyRate(rate)));
 
 Then("the folder has the session's amount to invoice", () =>
   actorInTheSpotlight().attemptsTo(Ensure.eventually(Text.of(FolderScreen.figure('À facturer')), includes(remember().get('sessionAmount')))),

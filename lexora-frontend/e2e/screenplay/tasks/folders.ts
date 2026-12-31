@@ -37,6 +37,13 @@ export const OpenTheItem = (key: string, folderId: number) =>
     Ensure.eventually(ItemDetail.heading(), isPresent()),
   );
 
+/** Types the rate in the quick entry, in place of one of the two rates of the settings. */
+export const SetTheHourlyRate = (rate: number) =>
+  Task.where(`#actor sets the hourly rate to ${rate}`,
+    Clear.theValueOf(QuickEntry.rate()),
+    Enter.theValue(String(rate)).into(QuickEntry.rate()),
+  );
+
 export const RecordASession = {
   of: (minutes: number) => ({
     as: (wording: string) =>
