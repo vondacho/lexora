@@ -1,7 +1,7 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import { containAtLeastOneItemThat, Ensure, equals, includes, isPresent, matches, not, startsWith } from '@serenity-js/assertions';
 import { type Actor, actorInTheSpotlight, notes } from '@serenity-js/core';
-import { Click, Navigate, Text } from '@serenity-js/web';
+import { Attribute, Click, Navigate, Text } from '@serenity-js/web';
 import { arrangeARequestPaidWithASlip, LogInToTheApi } from '../screenplay/tasks/api';
 import { CorrectTheInvoice, IssueTheInvoice, OpenANewFolder, OpenTheItem, PrintTheSelectedDocument, RecordACashPayment, RecordASession, ReopenTheDocument, SetTheHourlyRate, SettleTheDocument } from '../screenplay/tasks/folders';
 import type { OfficeNotes } from '../screenplay/tasks/notes';
@@ -143,7 +143,13 @@ Then('the request is listed for the folder', async () => {
   await actor.attemptsTo(Ensure.eventually(Text.of(PaidDocuments.rowOf(folder)), includes(remember().get('requestReference'))));
 });
 
-When('{actor} shows only {string}', (actor: Actor, kind: string) => actor.attemptsTo(Click.on(PaidDocuments.kind(kind))));
+When('{actor} shows only {string}', (actor: Actor, kind: string) =>
+  actor.attemptsTo(
+    Click.on(PaidDocuments.kind(kind)),
+    // the rows change with the filter: reading them before would wait for one that is gone
+    Ensure.eventually(Attribute.called('aria-pressed').of(PaidDocuments.kind(kind)), equals('true')),
+  ),
+);
 
 Then('the folder is not listed', async () => {
   const actor = actorInTheSpotlight();
