@@ -80,6 +80,11 @@ public class UserUseCases {
         return users.findAll();
     }
 
+    /** The user has not logged in since the PHP application: their password is still stored as a weak MD5 hash. */
+    public boolean hasOutdatedPassword(User user) {
+        return passwordHasher.isOutdated(user.passwordHash());
+    }
+
     public List<Grant> grantCatalog() {
         return GrantCatalog.ALL;
     }

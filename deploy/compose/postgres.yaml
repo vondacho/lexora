@@ -46,6 +46,8 @@ services:
       TZ: Europe/Zurich
     volumes:
       - ./backup/postgres.sh:/backup.sh:ro
+      # backup.crt, the public key encrypting the dumps
+      - ./config:/etc/lexora:ro
       - ${LEXORA_BACKUP_DIR:-./backups}:/backups
 
   # --- switch-over: docker compose --profile switch-over ... -------------------------------------------------------

@@ -5,3 +5,6 @@ target/
 .DS_Store
 application-local.yml
 /.env/
+
+# the private key of the backups (docs/deployment.md, "Encrypted backups"): never in the repository
+lexora-backup.key

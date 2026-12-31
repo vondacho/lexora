@@ -2269,6 +2269,11 @@ components:
         firstName: { type: string }
         lastName: { type: string }
         shortcut: { type: string }
+        outdatedPassword:
+          type: boolean
+          description: |
+            No login since the PHP application: the password is still stored as a weak hash. A login or a new password
+            replaces it. Always false while `lexora.security.legacy-password-hashing` is on.
     User:
       type: object
       properties:

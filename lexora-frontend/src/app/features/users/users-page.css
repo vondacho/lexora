@@ -12,6 +12,7 @@
 .avatar { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--tint); color: var(--accent); font-size: 12px; font-weight: 600; }
 .who { display: flex; flex-direction: column; min-width: 0; }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.outdated { color: var(--warn); font-size: 12px; }
 .login { color: var(--muted); font-size: 12px; }
 .detail { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .part { display: flex; flex-direction: column; gap: 12px; }
