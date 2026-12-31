@@ -1251,6 +1251,50 @@ paths:
       responses:
         '200': { description: Changed, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /api/auth/second-factor:
+    get:
+      tags: [Auth]
+      operationId: getSecondFactor
+      summary: Whether the caller logs in with a second factor
+      responses:
+        '200': { description: The state, content: { application/json: { schema: { $ref: '#/components/schemas/SecondFactorStatus' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Auth]
+      operationId: prepareSecondFactor
+      summary: Start setting up an authenticator application
+      description: |
+        Any user, for themselves. Asks for the current password (422 `WRONG_PASSWORD`, limited like the login). The answer
+        is a new secret; the login does not ask for codes before `PUT`. 422 `SECOND_FACTOR_ACTIVE` when there is already one.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CurrentPasswordInput' } } }
+      responses:
+        '200': { description: The secret to give to the application, content: { application/json: { schema: { $ref: '#/components/schemas/SecondFactorSetup' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Auth]
+      operationId: enableSecondFactor
+      summary: Enable the second factor with a first code
+      description: 422 `SECOND_FACTOR_WRONG` for a wrong code. From then on the login needs a code, and HTTP Basic is refused for this user.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SecondFactorCodeInput' } } }
+      responses:
+        '200': { description: 'The recovery codes, given only this once', content: { application/json: { schema: { $ref: '#/components/schemas/RecoveryCodes' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/auth/second-factor/disable:
+    post:
+      tags: [Auth]
+      operationId: disableSecondFactor
+      summary: Disable one's own second factor
+      description: Asks for the password and a code, limited like the login.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DisableSecondFactorInput' } } }
+      responses:
+        '204': { description: Disabled }
+        default: { $ref: '#/components/responses/Problem' }
   /api/auth/logout:
     post:
       tags: [Auth]
@@ -1350,6 +1394,16 @@ paths:
       description: Grant `admin:users`.
       responses:
         '204': { description: Deleted }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/users/{username}/second-factor:
+    parameters: [ { $ref: '#/components/parameters/Username' } ]
+    delete:
+      tags: [Users]
+      operationId: resetSecondFactor
+      summary: Remove the second factor of a user who has lost it
+      description: Grant `admin:users`. The user logs in with the password alone until they set up another one. Not for oneself (422 `OWN_ACCESS`).
+      responses:
+        '204': { description: Removed }
         default: { $ref: '#/components/responses/Problem' }
   /api/users/{username}/grants:
     parameters: [ { $ref: '#/components/parameters/Username' } ]
@@ -1500,6 +1554,9 @@ components:
             - OWN_ACCESS
             - PASSWORD_TOO_SHORT
             - WRONG_PASSWORD
+            - SECOND_FACTOR_REQUIRED
+            - SECOND_FACTOR_WRONG
+            - SECOND_FACTOR_ACTIVE
         params:
           type: object
           additionalProperties: true
@@ -2274,6 +2331,7 @@ components:
           description: |
             No login since the PHP application: the password is still stored as a weak hash. A login or a new password
             replaces it. Always false while `lexora.security.legacy-password-hashing` is on.
+        secondFactor: { type: boolean, description: The user logs in with a second factor }
     User:
       type: object
       properties:
@@ -2289,6 +2347,40 @@ components:
       properties:
         username: { type: string, minLength: 1, maxLength: 16 }
         password: { type: string, minLength: 1, format: password }
+        code: { type: string, maxLength: 40, description: 'Second factor: a code of the authenticator application or a recovery code; needed after a 422 `SECOND_FACTOR_REQUIRED`' }
+    CurrentPasswordInput:
+      type: object
+      required: [currentPassword]
+      properties:
+        currentPassword: { type: string, minLength: 1, format: password }
+    SecondFactorStatus:
+      type: object
+      required: [enabled, recoveryCodesLeft]
+      properties:
+        enabled: { type: boolean }
+        recoveryCodesLeft: { type: integer }
+    SecondFactorSetup:
+      type: object
+      required: [secret, qrCode]
+      properties:
+        secret: { type: string, description: 'For an application that cannot scan the QR code (base 32)' }
+        qrCode: { type: string, description: 'The QR code to scan, as a data: URI of an SVG image' }
+    SecondFactorCodeInput:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 40 }
+    DisableSecondFactorInput:
+      type: object
+      required: [currentPassword, code]
+      properties:
+        currentPassword: { type: string, minLength: 1, format: password }
+        code: { type: string, minLength: 1, maxLength: 40, description: A code of the application or a recovery code }
+    RecoveryCodes:
+      type: object
+      required: [codes]
+      properties:
+        codes: { type: array, items: { type: string }, description: 'Each replaces one code of the application, once' }
     ChangePasswordInput:
       type: object
       required: [currentPassword, newPassword]

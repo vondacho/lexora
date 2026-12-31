@@ -1,0 +1,55 @@
+<section class="card part" aria-labelledby="factor-title">
+  <h2 id="factor-title">{{ tx().password.factor.title }}</h2>
+  @if (message(); as m) {
+    <p class="notice" [class.ok]="m.ok" [class.problem]="!m.ok" [attr.role]="m.ok ? 'status' : 'alert'">{{ m.text }}</p>
+  }
+  @if (codes(); as list) {
+    <h3>{{ tx().password.factor.codesTitle }}</h3>
+    <p>{{ tx().password.factor.codesHelp }}</p>
+    <ul #codesList class="codes mono">
+      @for (c of list; track c) {
+        <li>{{ c }}</li>
+      }
+    </ul>
+    <div>
+      <button type="button" class="btn btn-primary" (click)="codes.set(null)">{{ tx().password.factor.codesKept }}</button>
+    </div>
+  } @else if (setup(); as s) {
+    <form class="part" (ngSubmit)="enable()">
+      <p>{{ tx().password.factor.scan }}</p>
+      <img class="qr" [src]="s.qrCode" [alt]="tx().password.factor.qr" />
+      <p class="muted">{{ tx().password.factor.secret }} <span class="mono secret">{{ s.secret }}</span></p>
+      <div class="field">
+        <label for="factor-code">{{ tx().password.factor.code }}</label>
+        <input id="factor-code" name="code" class="input" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required [(ngModel)]="code" />
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn btn-primary" [disabled]="busy() || !code.trim()">{{ tx().password.factor.enable }}</button>
+        <button type="button" class="btn" (click)="cancel()">{{ tx().common.cancel }}</button>
+      </div>
+    </form>
+  } @else if (status(); as st) {
+    <form class="part" (ngSubmit)="st.enabled ? disable() : prepare()">
+      @if (st.enabled) {
+        <p>{{ tx().password.factor.on }} {{ tx().password.factor.left(st.recoveryCodesLeft) }}</p>
+      } @else {
+        <p>{{ tx().password.factor.off }}</p>
+      }
+      <div class="field">
+        <label for="factor-password">{{ tx().password.current }}</label>
+        <input id="factor-password" name="password" type="password" class="input" autocomplete="current-password" required [(ngModel)]="password" />
+      </div>
+      @if (st.enabled) {
+        <div class="field">
+          <label for="factor-off-code">{{ tx().password.factor.codeOrRecovery }}</label>
+          <input id="factor-off-code" name="code" class="input" autocomplete="one-time-code" maxlength="40" required [(ngModel)]="code" />
+        </div>
+      }
+      <div>
+        <button type="submit" class="btn" [class.btn-primary]="!st.enabled" [disabled]="busy() || !password || (st.enabled && !code.trim())">
+          {{ st.enabled ? tx().password.factor.disable : tx().password.factor.prepare }}
+        </button>
+      </div>
+    </form>
+  }
+</section>

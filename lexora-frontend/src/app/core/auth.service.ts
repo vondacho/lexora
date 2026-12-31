@@ -44,8 +44,9 @@ export class AuthService {
     this.scheduleExpiry();
   }
 
-  login(username: string, password: string): Observable<User> {
-    return this.api.login({ loginInput: { username, password } }).pipe(
+  /** @param code of the second factor, once the API has asked for it (SECOND_FACTOR_REQUIRED) */
+  login(username: string, password: string, code?: string): Observable<User> {
+    return this.api.login({ loginInput: { username, password, code } }).pipe(
       tap((session) => this.accept(session)),
       map((session) => session.user),
     );

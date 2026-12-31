@@ -46,3 +46,6 @@ databaseChangeLog:
   - include:
       file: changes/0012-legacy-tables-innodb.yaml
       relativeToChangelogFile: true
+  - include:
+      file: changes/0013-second-factors.yaml
+      relativeToChangelogFile: true

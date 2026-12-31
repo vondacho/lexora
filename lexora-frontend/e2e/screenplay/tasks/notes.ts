@@ -6,6 +6,7 @@ export interface OfficeNotes {
   invoiceAmount: string;
   invoiceReference: string;
   requestReference: string;
+  recoveryCode: string;
   sessionToken: string;
   apiToken: string;
   pdf: { status: number; contentType: string; start: string };

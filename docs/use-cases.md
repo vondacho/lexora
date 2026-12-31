@@ -111,6 +111,8 @@ The legacy application has three modules: **invoicing** (folders and what custom
 |---|---|---|---|---|
 | Log in | `login/action_login` | Spring Security (`LegacyUserDetailsService`), `TokenService` | `POST /auth/login` (token), `/auth/refresh`, `/auth/logout`; HTTP Basic for scripts while `lexora.security.basic-auth` is on | — (public login) |
 | Change one's own password, giving the current one (new in v2) | — | `UserUseCases.changeOwnPassword` | `PUT /auth/password` | authenticated |
+| Set up, enable, disable one's own second factor: codes of an authenticator application, ten recovery codes (new in v2) | — | `SecondFactorUseCases.prepare`, `enable`, `disable` | `GET/POST/PUT /auth/second-factor`, `POST /auth/second-factor/disable` | authenticated |
+| Reset the second factor of a user who has lost it (new in v2) | — | `SecondFactorUseCases.disable` | `DELETE /users/{username}/second-factor` | `admin:users` |
 | Who am I, with my grants | session bean | `UserUseCases.getUser` | `GET /me` | authenticated |
 | List / create / modify / delete users (deleting removes the grants) | `admin/page_users*`, `action_*_user` | `UserUseCases.*User` | `GET/POST /users`, `GET/PUT/DELETE /users/{username}` | `admin:users` |
 | Grant / revoke one page, all pages | `admin/action_*_grant*`, `cmd_*_grant*` | `grant`, `revoke`, `grantAll`, `revokeAll` | `PUT/DELETE /users/{username}/grants[/{module}/{page}]` | `admin:users` |

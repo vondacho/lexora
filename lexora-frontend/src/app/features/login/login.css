@@ -42,3 +42,4 @@
 .btn {
   min-height: 44px;
 }
+.hint { color: var(--muted); font-size: 12px; }

@@ -58,6 +58,7 @@ export class UsersPage {
 
   protected readonly me = computed(() => this.auth.user()?.username ?? null);
   protected readonly isMe = computed(() => sameUser(this.detail()?.username, this.me()));
+  protected readonly hasSecondFactor = computed(() => this.users().some((u) => u.secondFactor && sameUser(u.username, this.detail()?.username)));
   protected readonly groups = computed<GrantGroup[]>(() => grantGroups(this.catalog(), this.detail()?.grants ?? []));
 
   constructor() {
@@ -218,6 +219,24 @@ export class UsersPage {
       if (user) {
         this.detail.set({ ...user });
       }
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async resetSecondFactor(): Promise<void> {
+    const user = this.detail();
+    if (!user || this.busy()) {
+      return;
+    }
+    this.busy.set(true);
+    this.message.set(null);
+    try {
+      await firstValueFrom(this.api.resetSecondFactor({ username: user.username! }));
+      this.users.update((list) => list.map((u) => (sameUser(u.username, user.username) ? { ...u, secondFactor: false } : u)));
+      this.message.set({ text: texts().users.factorResetDone(displayName(user)), ok: true });
+    } catch (e) {
+      this.message.set({ text: problemMessage(e), ok: false });
     } finally {
       this.busy.set(false);
     }

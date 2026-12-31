@@ -1,7 +1,10 @@
 package io.lexora.infrastructure.web.admin;
 
+import io.lexora.application.user.SecondFactorUseCases;
 import io.lexora.application.user.UserAccount;
 import io.lexora.application.user.UserUseCases;
+import io.lexora.domain.shared.DomainException;
+import io.lexora.domain.shared.ErrorCode;
 import io.lexora.domain.user.Grant;
 import io.lexora.domain.user.User;
 import io.lexora.domain.user.Username;
@@ -13,19 +16,27 @@ import io.lexora.infrastructure.web.api.model.GrantDto;
 import io.lexora.infrastructure.web.api.model.UpdateUserInputDto;
 import io.lexora.infrastructure.web.api.model.UserDto;
 import io.lexora.infrastructure.web.api.model.UserSummaryDto;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 @RestController
 class UserController implements UsersApi {
 
-    private final UserUseCases users;
+    private static final Logger LOG = LoggerFactory.getLogger(UserController.class);
 
-    UserController(UserUseCases users) {
+    private final UserUseCases users;
+    private final SecondFactorUseCases secondFactors;
+
+    UserController(UserUseCases users, SecondFactorUseCases secondFactors) {
         this.users = users;
+        this.secondFactors = secondFactors;
     }
 
     @Override
@@ -37,7 +48,9 @@ class UserController implements UsersApi {
     @Override
     @PreAuthorize(Permissions.ADMIN_USERS)
     public List<UserSummaryDto> listUsers() {
-        return Json.map(users.listUsers(), u -> toSummary(u).outdatedPassword(users.hasOutdatedPassword(u)));
+        Set<String> withSecondFactor = secondFactors.enabledUsernames();
+        return Json.map(users.listUsers(), u -> toSummary(u).outdatedPassword(users.hasOutdatedPassword(u))
+                .secondFactor(withSecondFactor.contains(u.username().value().toLowerCase(Locale.ROOT))));
     }
 
     @Override
@@ -64,6 +77,20 @@ class UserController implements UsersApi {
     @PreAuthorize(Permissions.ADMIN_USERS)
     public void deleteUser(String username) {
         users.deleteUser(acting(), Username.of(username));
+    }
+
+    /** For a user who has lost both their authenticator application and their recovery codes. */
+    @Override
+    @PreAuthorize(Permissions.ADMIN_USERS)
+    public void resetSecondFactor(String username) {
+        Username user = users.getUser(Username.of(username)).user().username();
+        if (user.value().equalsIgnoreCase(acting().value())) {
+            // their own takes the password and a code: an open session is not enough
+            throw new DomainException(ErrorCode.OWN_ACCESS, "An administrator may not reset their own second factor")
+                    .with("username", user.value());
+        }
+        secondFactors.disable(user);
+        LOG.info("Second factor of user {} reset by {}", user.value(), acting().value());
     }
 
     @Override

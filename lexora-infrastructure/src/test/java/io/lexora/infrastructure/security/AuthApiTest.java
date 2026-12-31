@@ -1,6 +1,7 @@
 package io.lexora.infrastructure.security;
 
 import com.jayway.jsonpath.JsonPath;
+import io.lexora.domain.user.Totp;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -18,14 +19,17 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -240,6 +244,111 @@ class AuthApiTest {
             return mvc.perform(put("/api/auth/password").header("Authorization", "Bearer " + token)
                     .contentType("application/json")
                     .content("{\"currentPassword\": \"" + current + "\", \"newPassword\": \"" + next + "\"}"));
+        }
+
+        ResultActions send(MockHttpServletRequestBuilder request, String token, String json) throws Exception {
+            return mvc.perform(request.header("Authorization", "Bearer " + token).contentType("application/json")
+                    .content(json));
+        }
+
+        ResultActions loginWith(String user, String code) throws Exception {
+            return mvc.perform(post("/api/auth/login").contentType("application/json").content(
+                    "{\"username\": \"%s\", \"password\": \"first-password\", \"code\": \"%s\"}".formatted(user, code)));
+        }
+
+        /** A user with a second factor: their token, secret and recovery codes. */
+        record Protected(String token, String secret, List<String> recoveryCodes) {
+        }
+
+        Protected userWithSecondFactor(String name) throws Exception {
+            mvc.perform(post("/api/users").with(httpBasic("tester", "secret")).contentType("application/json")
+                    .content("{\"username\": \"" + name + "\", \"password\": \"first-password\", \"shortcut\": \"sf\"}"))
+                    .andExpect(status().isCreated());
+            String token = login(name, "first-password");
+            send(post("/api/auth/second-factor"), token, "{\"currentPassword\": \"wrong\"}")
+                    .andExpect(jsonPath("$.code").value("WRONG_PASSWORD"));
+            String setup = send(post("/api/auth/second-factor"), token, "{\"currentPassword\": \"first-password\"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.qrCode", startsWith("data:image/svg+xml;base64,")))
+                    .andReturn().getResponse().getContentAsString();
+            String secret = JsonPath.read(setup, "$.secret");
+            login(name, "first-password"); // not asked before the first code
+            send(put("/api/auth/second-factor"), token, "{\"code\": \"abc\"}")
+                    .andExpect(jsonPath("$.code").value("SECOND_FACTOR_WRONG"));
+            String enabled = send(put("/api/auth/second-factor"), token,
+                    "{\"code\": \"" + Totp.codeAt(secret, clock.now) + "\"}")
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            return new Protected(token, secret, JsonPath.read(enabled, "$.codes"));
+        }
+
+        @Test
+        void a_second_factor_is_asked_after_the_password_and_no_code_works_twice() throws Exception {
+            Protected user = userWithSecondFactor("factor1");
+            loginWith("factor1", "").andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("SECOND_FACTOR_REQUIRED"));
+            mvc.perform(post("/api/auth/login").contentType("application/json")
+                            .content("{\"username\": \"factor1\", \"password\": \"wrong\"}"))
+                    .andExpect(jsonPath("$.code").value("BAD_CREDENTIALS"));
+            // the code that enabled it is used up
+            loginWith("factor1", Totp.codeAt(user.secret(), clock.now))
+                    .andExpect(jsonPath("$.code").value("SECOND_FACTOR_WRONG"));
+            clock.advance(Duration.ofSeconds(60));
+            String code = Totp.codeAt(user.secret(), clock.now);
+            loginWith("factor1", code.substring(0, 3) + " " + code.substring(3)).andExpect(status().isOk());
+            loginWith("factor1", code).andExpect(jsonPath("$.code").value("SECOND_FACTOR_WRONG"));
+
+            org.assertj.core.api.Assertions.assertThat(user.recoveryCodes()).hasSize(10).doesNotHaveDuplicates();
+            loginWith("factor1", user.recoveryCodes().getFirst().toLowerCase()).andExpect(status().isOk());
+            loginWith("factor1", user.recoveryCodes().getFirst())
+                    .andExpect(jsonPath("$.code").value("SECOND_FACTOR_WRONG"));
+            send(get("/api/auth/second-factor"), user.token(), "").andExpect(jsonPath("$.enabled").value(true))
+                    .andExpect(jsonPath("$.recoveryCodesLeft").value(9));
+        }
+
+        @Test
+        void neither_basic_nor_another_case_of_the_name_avoids_the_second_factor() throws Exception {
+            userWithSecondFactor("factor2");
+            mvc.perform(get("/api/me").with(httpBasic("factor2", "first-password")))
+                    .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("BAD_CREDENTIALS"));
+            org.assertj.core.api.Assertions.assertThat(
+                    loginWith("FACTOR2", "").andReturn().getResponse().getStatus()).isNotEqualTo(200);
+        }
+
+        @Test
+        void wrong_codes_pause_the_login_like_wrong_passwords() throws Exception {
+            Protected user = userWithSecondFactor("factor3");
+            for (int i = 0; i < 5; i++) {
+                // asking for the code again in between does not clear the count
+                loginWith("factor3", "").andExpect(jsonPath("$.code").value("SECOND_FACTOR_REQUIRED"));
+                loginWith("factor3", "abcdef").andExpect(jsonPath("$.code").value("SECOND_FACTOR_WRONG"));
+            }
+            clock.advance(Duration.ofSeconds(60));
+            loginWith("factor3", Totp.codeAt(user.secret(), clock.now)).andExpect(status().isTooManyRequests());
+        }
+
+        @Test
+        void the_user_disables_the_second_factor_or_an_administrator_resets_it() throws Exception {
+            Protected user = userWithSecondFactor("factor4");
+            send(post("/api/auth/second-factor"), user.token(), "{\"currentPassword\": \"first-password\"}")
+                    .andExpect(jsonPath("$.code").value("SECOND_FACTOR_ACTIVE"));
+            send(post("/api/auth/second-factor/disable"), user.token(),
+                    "{\"currentPassword\": \"first-password\", \"code\": \"000\"}")
+                    .andExpect(jsonPath("$.code").value("SECOND_FACTOR_WRONG"));
+            send(post("/api/auth/second-factor/disable"), user.token(),
+                    "{\"currentPassword\": \"first-password\", \"code\": \"" + user.recoveryCodes().get(1) + "\"}")
+                    .andExpect(status().isNoContent());
+            login("factor4", "first-password");
+
+            Protected other = userWithSecondFactor("factor5");
+            send(delete("/api/users/factor5/second-factor"), other.token(), "").andExpect(status().isForbidden());
+            mvc.perform(get("/api/users").with(httpBasic("tester", "secret")))
+                    .andExpect(jsonPath("$[?(@.username == 'factor5')].secondFactor").value(true))
+                    .andExpect(jsonPath("$[?(@.username == 'factor4')].secondFactor").value(false));
+            mvc.perform(delete("/api/users/tester/second-factor").with(httpBasic("tester", "secret")))
+                    .andExpect(jsonPath("$.code").value("OWN_ACCESS"));
+            mvc.perform(delete("/api/users/factor5/second-factor").with(httpBasic("tester", "secret")))
+                    .andExpect(status().isNoContent());
+            login("factor5", "first-password");
         }
 
         @Test

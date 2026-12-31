@@ -8,6 +8,7 @@ import io.lexora.domain.user.Grant;
 import io.lexora.domain.user.GrantCatalog;
 import io.lexora.domain.user.GrantRepository;
 import io.lexora.domain.user.PasswordPolicy;
+import io.lexora.domain.user.SecondFactorRepository;
 import io.lexora.domain.user.User;
 import io.lexora.domain.user.UserRepository;
 import io.lexora.domain.user.Username;
@@ -24,11 +25,14 @@ public class UserUseCases {
     private final UserRepository users;
     private final GrantRepository grants;
     private final PasswordHasher passwordHasher;
+    private final SecondFactorRepository secondFactors;
 
-    public UserUseCases(UserRepository users, GrantRepository grants, PasswordHasher passwordHasher) {
+    public UserUseCases(UserRepository users, GrantRepository grants, PasswordHasher passwordHasher,
+                        SecondFactorRepository secondFactors) {
         this.users = users;
         this.grants = grants;
         this.passwordHasher = passwordHasher;
+        this.secondFactors = secondFactors;
     }
 
     public UserAccount createUser(Username username, String password, String firstName, String lastName,
@@ -69,6 +73,7 @@ public class UserUseCases {
         }
         load(username);
         grants.removeAll(username);
+        secondFactors.delete(username);
         users.delete(username);
     }
 

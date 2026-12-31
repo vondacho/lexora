@@ -7,12 +7,19 @@
     <h1 id="login-title">{{ t().login.title }}</h1>
     <div class="field">
       <label for="username">{{ t().login.username }}</label>
-      <input id="username" name="username" class="input" autocomplete="username" required [(ngModel)]="username" autofocus />
+      <input id="username" name="username" class="input" autocomplete="username" required [(ngModel)]="username" (ngModelChange)="credentialsChanged()" autofocus />
     </div>
     <div class="field">
       <label for="password">{{ t().login.password }}</label>
-      <input id="password" name="password" type="password" class="input" autocomplete="current-password" required [(ngModel)]="password" />
+      <input id="password" name="password" type="password" class="input" autocomplete="current-password" required [(ngModel)]="password" (ngModelChange)="credentialsChanged()" />
     </div>
+    @if (codeAsked()) {
+      <div class="field">
+        <label for="code">{{ t().login.code }}</label>
+        <input #codeField id="code" name="code" class="input" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="40" required [(ngModel)]="code" aria-describedby="code-hint" />
+        <span id="code-hint" class="hint">{{ t().login.codeHint }}</span>
+      </div>
+    }
     @if (error(); as e) {
       <p class="problem" role="alert">{{ e }}</p>
     } @else if (fin() === 'session') {

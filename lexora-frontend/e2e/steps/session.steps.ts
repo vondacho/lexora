@@ -1,14 +1,16 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import { Ensure, equals, isPresent, not, includes, matches } from '@serenity-js/assertions';
-import { type Actor, actorInTheSpotlight, notes } from '@serenity-js/core';
+import { type Actor, actorInTheSpotlight, notes, Wait } from '@serenity-js/core';
 import { GetRequest, LastResponse, PostRequest, Send } from '@serenity-js/rest';
-import { isVisible, Navigate, Text } from '@serenity-js/web';
+import { Click, Enter, isVisible, Navigate, Text } from '@serenity-js/web';
 import { DEMO } from '../support/actors';
+import { totp } from '../support/totp';
 import { BrowserStorage, CurrentPath, SessionToken } from '../screenplay/questions/browser';
 import { ChangePassword, LogIn, LogOut } from '../screenplay/tasks/session';
 import type { OfficeNotes } from '../screenplay/tasks/notes';
 import { LoginForm } from '../screenplay/ui/login';
 import { PasswordForm } from '../screenplay/ui/password';
+import { SecondFactorForm } from '../screenplay/ui/second-factor';
 import { LogInToTheApi } from '../screenplay/tasks/api';
 import { Shell } from '../screenplay/ui/shell';
 
@@ -32,6 +34,32 @@ Given('{actor} has a colleague {string} with the password {string}', async (acto
 
 When('{actor} changes her password from {string} to {string}', (actor: Actor, current: string, next: string) =>
   actor.attemptsTo(ChangePassword(current, next)),
+);
+
+When('{actor} sets up her authenticator app with the password {string}', async (actor: Actor, password: string) => {
+  await actor.attemptsTo(
+    Click.on(PasswordForm.link()),
+    Enter.theValue(password).into(SecondFactorForm.password()),
+    Click.on(SecondFactorForm.prepare()),
+    Wait.until(SecondFactorForm.qrCode(), isVisible()),
+  );
+  const secret = (await actor.answer(Text.of(SecondFactorForm.secret()))).trim();
+  await actor.attemptsTo(
+    Enter.theValue(totp(secret)).into(SecondFactorForm.code()),
+    Click.on(SecondFactorForm.enable()),
+    Wait.until(SecondFactorForm.recoveryCode(), isVisible()),
+    notes<OfficeNotes>().set('recoveryCode', Text.of(SecondFactorForm.recoveryCode())),
+  );
+});
+
+Then('{actor} is asked for the code of her app', (actor: Actor) => actor.attemptsTo(Ensure.eventually(LoginForm.code(), isVisible())));
+
+When('{actor} gives the code {string}', (actor: Actor, code: string) =>
+  actor.attemptsTo(Enter.theValue(code).into(LoginForm.code()), Click.on(LoginForm.submit())),
+);
+
+When('{actor} gives a recovery code', (actor: Actor) =>
+  actor.attemptsTo(Enter.theValue(notes<OfficeNotes>().get('recoveryCode')).into(LoginForm.code()), Click.on(LoginForm.submit())),
 );
 
 Then('{actor} is told {string}', (actor: Actor, message: string) =>

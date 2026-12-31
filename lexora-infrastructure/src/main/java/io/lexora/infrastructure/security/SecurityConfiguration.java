@@ -98,7 +98,7 @@ class SecurityConfiguration {
         if (properties.basicAuth()) {
             // not http.httpBasic(): its filter would check passwords without the limit on failed attempts
             http.addFilterAt(new BasicAuthenticationFilter(
-                    credentials -> guard.authenticate(credentials,
+                    credentials -> guard.authenticateBasic(credentials,
                             ((WebAuthenticationDetails) credentials.getDetails()).getRemoteAddress()),
                     entryPoint), BasicAuthenticationFilter.class);
         }
