@@ -14,6 +14,7 @@ import {
   DocumentsService,
   Invoice,
   InvoicesService,
+  SettingsService,
   TemplatesService,
 } from '../../api/generated';
 import { AuthService } from '../../core/auth.service';
@@ -144,6 +145,14 @@ export class DebtorsPage {
   private readonly editedText = signal<string | null>(null);
   protected readonly text = computed(() => this.editedText() ?? this.model()?.content ?? '');
   protected readonly merge = signal(false);
+  protected readonly qrBill = signal(true);
+  private readonly settings = toSignal(loadable(inject(SettingsService).getInvoicingSettings()));
+  /** False once the server says that it has no account for the QR-bills. */
+  protected readonly qrAvailable = computed(() => {
+    const s = this.settings();
+    return s?.state !== 'ready' || s.value.qrBillAvailable !== false;
+  });
+  protected readonly withQr = computed(() => this.qrBill() && this.qrAvailable());
   protected readonly attachments = signal(0);
 
   // ----- 3 · the preview -----------------------------------------------------------------------------------------
@@ -187,6 +196,7 @@ export class DebtorsPage {
         this.chosenModelId.set(null);
         this.editedText.set(null);
         this.merge.set(false);
+        this.qrBill.set(true);
         this.attachments.set(0);
         this.error.set(null);
       });
@@ -312,6 +322,7 @@ export class DebtorsPage {
       content: edited !== null && edited !== model.content ? edited : undefined,
       attachments: this.attachments(),
       mergeAddresses: this.merge() && this.recipients().length > 1,
+      qrBill: this.qrBill(),
     };
     try {
       const pdf = await firstValueFrom(

@@ -13,6 +13,8 @@ spring:
 
 lexora:
   documents:
+    # another font than the letters, in Helvetica
+    statement-font-file: serif
     qr-bill:
       # sample QR-IBAN of the Swiss Implementation Guidelines
       iban: CH44 3199 9123 0008 8901 2

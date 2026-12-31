@@ -1,7 +1,8 @@
 # Documents
 
 Invoices, advance requests and their reminders are printed as PDF **on demand** from the letter templates of
-`invo_models`; nothing is stored. Each copy ends with a **Swiss QR-bill** for what its recipient still owes.
+`invo_models`; nothing is stored. Each copy can end with a
+**Swiss QR-bill** for what its recipient still owes.
 
 | Endpoint | Document | Template type |
 |---|---|---|
@@ -10,8 +11,9 @@ Invoices, advance requests and their reminders are printed as PDF **on demand** 
 | `POST /api/advance-requests/{id}/document` | Advance request | `ADVANCE_REQUEST` |
 | `POST /api/advance-requests/{id}/recalls/{recallId}/document` | Reminder of an advance request | `RECALL` |
 
-Body: `{"modelId": 12, "content": "...", "attachments": 1, "mergeAddresses": false}` — `content` replaces the template
-text for this print only (as the legacy print form allowed), `attachments` adds "Annexe(s) : ment." on the first page.
+Body: `{"modelId": 12, "content": "...", "attachments": 1, "mergeAddresses": false, "qrBill": true}` — `content` replaces the template
+text for this print only (as the legacy print form allowed), `attachments` adds "Annexe(s) : ment." on the first page,
+`qrBill` (true when absent) is the checkbox of the print panel: false prints no QR-bill and registers no slip.
 The response is `application/pdf`, with the legacy file name (`{folder}_{f|fr|p|pr}{id}_{yyyymmdd}_{model}.pdf`) in
 `Content-Disposition`.
 
@@ -28,6 +30,8 @@ office from the next page. No letterhead; page numbers at the bottom. File `rele
 - **Pages** of each copy follow the template's layout slots: legacy layouts named `*_detail.php` print the invoice
   statement (honoraries, discount, VAT, totals, advances and balance per customer), the others the letter (addresses,
   reference, title, text, signature). A template without layout prints one letter.
+- **Statement pages** are numbered on their own ("page 1 / 3", the letter and the QR-bill not counted) and have the
+  letterhead on the first page only.
 - **Placeholders** use the syntax of the legacy templates (`$amount` or `${amount}`): `issuerName`, `issuerShortcut`,
   `refNo`, `tvaNo` (VAT number of the invoicing settings), `date`, `delay`, `dueDate`, `modelTitle`, `invoiceDate`, `lastRecallDate`, `amount`,
   `amount_1..3`, and per customer `title_N`, `firstName_N`, `lastName_N`, `streetNo_N`, `zip_N`, `city_N`.
@@ -46,7 +50,8 @@ office from the next page. No letterhead; page numbers at the bottom. File `rele
 The reference encodes the document and the customer (`1` invoice / `2` request, document id, customer id), so it is
 the same on every reprint and reminder. It is registered as a payment slip issued for the document: a payment scanned
 with it is matched to its debtor by `GET /api/debtors/lookup`. The payment part is drawn on its own A4 page at the end
-of each copy, in French; copies with nothing left to pay have none.
+of each copy, in French; copies with nothing left to pay have none, nor
+do prints made without the option. `qrBillAvailable` of `GET /api/settings/invoicing` tells whether an account is set.
 
 The office's current account (BCN, `CH96 0076 6000 A148 3790 2`, printed on the footer) is a plain IBAN: QR-bills will
 carry `RF` references. Ask the bank for a QR-IBAN to get QR references instead.
@@ -62,6 +67,7 @@ lexora:
     footer-image: classpath:documents/footer.png
     font-file: /path/to/GOTHIC.TTF        # LEXORA_DOCUMENTS_FONT_FILE; Helvetica when empty
     font-family: Century Gothic
+    statement-font-file: serif            # LEXORA_DOCUMENTS_STATEMENT_FONT_FILE; the letters' font when empty
     qr-bill:
       iban: ...                           # LEXORA_QR_BILL_IBAN; no QR-bill when empty
       creditor-name: ...                  # LEXORA_QR_BILL_CREDITOR_NAME
@@ -70,6 +76,9 @@ lexora:
 
 Century Gothic (`GOTHIC.TTF` of the PHP server) is a licensed Monotype font: it is not part of the repository.
 Point `font-file` to the licensed copy on the server.
+
+The honoraries pages may have another font than the letters: `statement-font-file` takes a TrueType file too. Both
+settings also accept a built-in font: `serif` (Times), `sans-serif` (Helvetica) or `monospace` (Courier).
 
 ## Notes
 

@@ -57,7 +57,7 @@ import static io.lexora.application.document.DocumentFormats.shortDate;
  * <p>
  * Rules taken over from the legacy print actions: the recipients are the customers active at the document date
  * (at most three); each one receives a copy with his address first, unless the addresses are merged; a billing
- * customer owes the whole amount. Each copy gets a QR-bill for what its recipient still owes, with a reference
+ * customer owes the whole amount. Unless it is declined, each copy gets a QR-bill for what its recipient still owes, with a reference
  * registered as a payment slip so that the payment is matched automatically.
  */
 @Transactional
@@ -192,7 +192,7 @@ public class DocumentUseCases {
                 placeholders(source, model, user, recipients, settings.invoicing().vatNumber()));
 
         List<PrintJob.PageKind> pages = pages(model, source.statement() != null);
-        List<PrintJob.Copy> copies = copies(source, recipients, options.mergeAddresses());
+        List<PrintJob.Copy> copies = copies(source, recipients, options);
 
         String fileName = source.folderId().value() + "_" + source.filePrefix() + source.documentId() + "_"
                 + DateTimeFormatter.BASIC_ISO_DATE.format(source.printDate()) + "_"
@@ -232,18 +232,18 @@ public class DocumentUseCases {
         return remaining ? source.remainingFor().apply(customer.id()) : source.share().apply(customer.id());
     }
 
-    private List<PrintJob.Copy> copies(Source source, List<Customer> recipients, boolean merge) {
-        if (merge && recipients.size() > 1) {
+    private List<PrintJob.Copy> copies(Source source, List<Customer> recipients, PrintOptions options) {
+        if (options.mergeAddresses() && recipients.size() > 1) {
             List<String> merged = mergedAddress(recipients.get(0), recipients.get(1));
             return List.of(new PrintJob.Copy(List.of(merged),
-                    slip(source, recipients.get(0), merged.get(1), source.remainingTotal())));
+                    slip(source, options, recipients.get(0), merged.get(1), source.remainingTotal())));
         }
         List<PrintJob.Copy> copies = new ArrayList<>();
         for (int shift = 0; shift < recipients.size(); shift++) {
             List<Customer> rotated = rotate(recipients, shift);
             Customer recipient = rotated.get(0);
             copies.add(new PrintJob.Copy(rotated.stream().map(DocumentUseCases::address).toList(),
-                    slip(source, recipient, recipient.fullName(), dueBy(recipient, recipients, source, true))));
+                    slip(source, options, recipient, recipient.fullName(), dueBy(recipient, recipients, source, true))));
         }
         return copies;
     }
@@ -282,9 +282,9 @@ public class DocumentUseCases {
 
     // ----- QR-bill ---------------------------------------------------------------------------------------------
 
-    private PrintJob.PaymentSlip slip(Source source, Customer debtor, String debtorName, Money due) {
+    private PrintJob.PaymentSlip slip(Source source, PrintOptions options, Customer debtor, String debtorName, Money due) {
         PaymentReference.Style style = renderer.paymentReferenceStyle();
-        if (style == PaymentReference.Style.NONE || due == null || !due.isPositive()) {
+        if (!options.qrBill() || style == PaymentReference.Style.NONE || due == null || !due.isPositive()) {
             return null;
         }
         String reference = PaymentReference.create(style,

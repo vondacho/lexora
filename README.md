@@ -183,7 +183,8 @@ On an empty database Liquibase creates the tables; to bring the legacy MySQL dat
 | `LEXORA_SECURITY_MAX_FAILURES_PER_ADDRESS` | `30` | Failed logins from one address within 15 minutes, whatever the user names, before it waits five minutes; `0` for no limit |
 | `LEXORA_LIQUIBASE_ENABLED` | `true` | Run the database migrations at startup |
 | `LEXORA_QR_BILL_IBAN`, `..._CREDITOR_NAME`, `..._STREET`, `..._HOUSE_NUMBER`, `..._POSTAL_CODE`, `..._TOWN` | empty | Creditor of the QR-bills; no QR-bill while the IBAN is empty. See [documents](docs/documents.md). |
-| `LEXORA_DOCUMENTS_FONT_FILE` | empty | TrueType font embedded in the documents (Helvetica otherwise) |
+| `LEXORA_DOCUMENTS_FONT_FILE` | empty | TrueType font embedded in the documents, or `serif`, `sans-serif`, `monospace` (Helvetica otherwise) |
+| `LEXORA_DOCUMENTS_STATEMENT_FONT_FILE` | empty | Font of the honoraries pages, in the same way; the font of the letters when empty |
 | `lexora.time-zone` | `Europe/Zurich` | Defines "today" for due dates and default dates |
 
 - API reference: `http://localhost:8080/scalar`, rendered by Scalar from the contract served at `/openapi/lexora_openapi_v1.yaml`

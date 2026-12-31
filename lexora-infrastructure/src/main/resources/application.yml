@@ -69,6 +69,8 @@ lexora:
     # TrueType font embedded in the documents (e.g. the licensed GOTHIC.TTF of the server); Helvetica when absent
     font-file: ${LEXORA_DOCUMENTS_FONT_FILE:}
     font-family: Century Gothic
+    # font of the honoraries pages: a TrueType file, or serif, sans-serif or monospace; the one above when empty
+    statement-font-file: ${LEXORA_DOCUMENTS_STATEMENT_FONT_FILE:}
     qr-bill:
       # QR-bills are printed once the account is set: a QR-IBAN gives QR references, a plain IBAN creditor references
       iban: ${LEXORA_QR_BILL_IBAN:}

@@ -55,7 +55,8 @@ class DocumentController implements DocumentsApi {
 
     private static PrintOptions options(PrintInputDto input) {
         return new PrintOptions(DocumentModelId.of(input.getModelId()), input.getContent(),
-                Json.intOrZero(input.getAttachments()), Json.isTrue(input.getMergeAddresses()));
+                Json.intOrZero(input.getAttachments()), Json.isTrue(input.getMergeAddresses()),
+                !Boolean.FALSE.equals(input.getQrBill()));
     }
 
     private static Username issuer() {

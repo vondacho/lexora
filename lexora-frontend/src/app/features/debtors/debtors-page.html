@@ -117,6 +117,10 @@
                   <input type="checkbox" [disabled]="recipients().length < 2" [ngModel]="merge()" (ngModelChange)="merge.set($event)" />
                   {{ tx().debtors.oneLetter(recipients().length > 1) }}
                 </label>
+                <label class="check" [title]="qrAvailable() ? '' : tx().debtors.qrUnavailable">
+                  <input type="checkbox" [disabled]="!qrAvailable()" [ngModel]="withQr()" (ngModelChange)="qrBill.set($event)" />
+                  {{ tx().debtors.qrBill }}
+                </label>
                 <label class="check">
                   {{ tx().debtors.attachments }}
                   <select class="input small-select" [ngModel]="attachments()" (ngModelChange)="attachments.set(+$event)">
@@ -166,7 +170,7 @@
           @for (c of copies(); track $index) {
             <li>
               <span>{{ c.recipient ? tx().debtors.copyOf(c.recipient.fullName || c.recipient.lastName || '') : tx().debtors.common }}</span>
-              <span class="mono">{{ c.slipCents > 0 ? tx().debtors.slip(c.slipCents / 100 | chf) : tx().debtors.noSlip }}</span>
+              <span class="mono">{{ !withQr() ? tx().debtors.withoutSlip : c.slipCents > 0 ? tx().debtors.slip(c.slipCents / 100 | chf) : tx().debtors.noSlip }}</span>
             </li>
           }
         </ul>
