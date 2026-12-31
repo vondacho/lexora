@@ -136,7 +136,7 @@ There are two ways to fill the new database:
   ```bash
   cat > first-user.sql <<'SQL'
   INSERT INTO all_users (user_name, user_pswd, user_first_name, user_last_name, user_shortcut)
-  VALUES ('admin', md5('a long temporary password'), 'Admin', 'Lexora', 'adm');
+  VALUES ('admin', md5('<a temporary password of your own>'), 'Admin', 'Lexora', 'adm');
   INSERT INTO all_grants (gran_user_name, gran_module_name, gran_page_name) VALUES ('admin', 'admin', 'users');
   SQL
   # PostgreSQL
@@ -278,6 +278,7 @@ Neither dump stops the application.
 | | |
 |---|---|
 | Logs | `kubectl -n lexora logs deployment/lexora --since=1h` (MySQL: `kubectl -n lexora logs lexora-mysql-0`) |
+| Logins | `kubectl -n lexora logs deployment/lexora \| grep -E 'Login\|Password'`: each login, failure and pause, with the user and the address. If everyone has the same internal address, the load balancer hides them: set `LEXORA_SECURITY_MAX_FAILURES_PER_ADDRESS=0`, or one attacker could pause the logins of all |
 | State | `kubectl -n lexora get pods,ingress,certificate` |
 | Restart | `kubectl -n lexora rollout restart deployment/lexora` (logs everyone out only if the token secret changed) |
 | Health | `https://lexora.example.ch/actuator/health` |

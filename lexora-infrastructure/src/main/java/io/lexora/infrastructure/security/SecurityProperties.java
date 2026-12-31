@@ -17,10 +17,13 @@ import java.util.List;
  * @param tokenIdle             a token ends after this time without renewal: the session ends after so much
  *                              inactivity
  * @param tokenMax              no renewal goes beyond this time after the login
+ * @param maxFailuresPerAddress failed logins from one address within 15 minutes, whatever the user names, before it
+ *                              is paused; 0 for no limit, when the proxy hides the addresses of the clients
  */
 @ConfigurationProperties(prefix = "lexora.security")
 public record SecurityProperties(Boolean legacyPasswordHashing, List<String> allowedOrigins, Boolean basicAuth,
-                                 String tokenSecret, Duration tokenIdle, Duration tokenMax) {
+                                 String tokenSecret, Duration tokenIdle, Duration tokenMax,
+                                 Integer maxFailuresPerAddress) {
 
     public SecurityProperties {
         legacyPasswordHashing = legacyPasswordHashing == null || legacyPasswordHashing;
@@ -28,6 +31,10 @@ public record SecurityProperties(Boolean legacyPasswordHashing, List<String> all
         basicAuth = basicAuth == null || basicAuth;
         tokenIdle = tokenIdle == null ? Duration.ofHours(1) : tokenIdle;
         tokenMax = tokenMax == null ? Duration.ofHours(8) : tokenMax;
+        maxFailuresPerAddress = maxFailuresPerAddress == null ? 30 : maxFailuresPerAddress;
+        if (maxFailuresPerAddress < 0) {
+            throw new IllegalStateException("lexora.security.max-failures-per-address must not be negative");
+        }
         if (tokenSecret != null && !tokenSecret.isBlank() && tokenSecret.length() < 32) {
             throw new IllegalStateException("lexora.security.token-secret must hold at least 32 characters");
         }

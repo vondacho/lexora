@@ -64,6 +64,19 @@
   gap: 10px;
 }
 
+.account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  text-decoration: none;
+}
+
+.account:hover .user-name {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
 .user-name {
   font-size: 13px;
   color: var(--muted);

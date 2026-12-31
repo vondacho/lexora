@@ -51,6 +51,14 @@ export class AuthService {
     );
   }
 
+  /** Changes the user's own password. Their other sessions end; this one goes on with the token of the answer. */
+  changePassword(currentPassword: string, newPassword: string): Observable<User> {
+    return this.api.changePassword({ changePasswordInput: { currentPassword, newPassword } }).pipe(
+      tap((session) => this.accept(session)),
+      map((session) => session.user),
+    );
+  }
+
   /** True when a session exists or could be restored from the stored token. */
   restore(): Observable<boolean> {
     if (this.user()) {

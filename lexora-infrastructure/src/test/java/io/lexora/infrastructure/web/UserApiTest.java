@@ -32,16 +32,32 @@ class UserApiTest {
     void manages_a_user_and_its_grants() throws Exception {
         mvc.perform(post("/api/users").with(httpBasic("tester", "secret")).contentType("application/json")
                         .content("""
-                                {"username": "anna", "password": "s3cret!", "firstName": "Anna", "lastName": "Rossi", "shortcut": "ar"}"""))
+                                {"username": "anna", "password": "s3cret-long-enough", "firstName": "Anna", "lastName": "Rossi", "shortcut": "ar"}"""))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.grants").isEmpty());
         mvc.perform(put("/api/users/anna/grants/invoicing/folder_search").with(httpBasic("tester", "secret")))
                 .andExpect(jsonPath("$.grants", hasItem("invoicing:folder_search")));
-        mvc.perform(get("/api/folders?name=K").with(httpBasic("anna", "s3cret!"))).andExpect(status().isOk());
+        mvc.perform(get("/api/folders?name=K").with(httpBasic("anna", "s3cret-long-enough"))).andExpect(status().isOk());
         mvc.perform(delete("/api/users/anna/grants/invoicing/folder_search").with(httpBasic("tester", "secret")))
                 .andExpect(jsonPath("$.grants", not(hasItem("invoicing:folder_search"))));
         mvc.perform(delete("/api/users/anna").with(httpBasic("tester", "secret"))).andExpect(status().isNoContent());
         mvc.perform(get("/api/users/anna").with(httpBasic("tester", "secret"))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void refuses_a_short_password() throws Exception {
+        mvc.perform(post("/api/users").with(httpBasic("tester", "secret")).contentType("application/json")
+                        .content("""
+                                {"username": "anna", "password": "elevenchars", "shortcut": "ar"}"""))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("PASSWORD_TOO_SHORT"))
+                .andExpect(jsonPath("$.params.min").value(12));
+        mvc.perform(put("/api/users/tester").with(httpBasic("tester", "secret")).contentType("application/json")
+                        .content("{\"password\": \"elevenchars\"}"))
+                .andExpect(jsonPath("$.code").value("PASSWORD_TOO_SHORT"));
+        mvc.perform(put("/api/users/tester").with(httpBasic("tester", "secret")).contentType("application/json")
+                        .content("{\"password\": \"" + "é".repeat(37) + "\"}"))
+                .andExpect(jsonPath("$.code").value("FIELD_TOO_LONG"));
     }
 
     @Test

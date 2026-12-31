@@ -7,6 +7,7 @@ import io.lexora.domain.shared.Strings;
 import io.lexora.domain.user.Grant;
 import io.lexora.domain.user.GrantCatalog;
 import io.lexora.domain.user.GrantRepository;
+import io.lexora.domain.user.PasswordPolicy;
 import io.lexora.domain.user.User;
 import io.lexora.domain.user.UserRepository;
 import io.lexora.domain.user.Username;
@@ -36,7 +37,7 @@ public class UserUseCases {
             throw new DomainException(ErrorCode.USER_EXISTS, "User " + username.value() + " already exists")
                     .with("username", username.value());
         }
-        Strings.requireNotBlank(password, "Password");
+        PasswordPolicy.check(password);
         User user = users.save(User.register(username, passwordHasher.hash(password), firstName, lastName, shortcut));
         return new UserAccount(user, grants.findByUser(username));
     }
@@ -47,9 +48,18 @@ public class UserUseCases {
         User user = load(username);
         user.updateProfile(firstName, lastName, shortcut);
         if (!Strings.isBlank(newPassword)) {
+            PasswordPolicy.check(newPassword);
             user.changePasswordHash(passwordHasher.hash(newPassword));
         }
         return new UserAccount(users.save(user), grants.findByUser(username));
+    }
+
+    /** The user's own password; the caller has checked the current one. */
+    public void changeOwnPassword(Username username, String newPassword) {
+        PasswordPolicy.check(newPassword);
+        User user = load(username);
+        user.changePasswordHash(passwordHasher.hash(newPassword));
+        users.save(user);
     }
 
     /** @param acting the user asking: they may not delete themselves */

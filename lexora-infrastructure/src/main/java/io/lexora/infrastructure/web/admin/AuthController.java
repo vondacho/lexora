@@ -4,17 +4,18 @@ import io.lexora.application.user.UserUseCases;
 import io.lexora.domain.shared.DomainException;
 import io.lexora.domain.shared.ErrorCode;
 import io.lexora.domain.user.Username;
-import io.lexora.infrastructure.security.token.LoginThrottle;
+import io.lexora.infrastructure.security.LoginGuard;
 import io.lexora.infrastructure.security.token.TokenService;
 import io.lexora.infrastructure.web.Permissions;
 import io.lexora.infrastructure.web.api.AuthApi;
+import io.lexora.infrastructure.web.api.model.ChangePasswordInputDto;
 import io.lexora.infrastructure.web.api.model.LoginInputDto;
 import io.lexora.infrastructure.web.api.model.SessionDto;
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -32,37 +33,40 @@ import java.time.ZoneOffset;
 @RestController
 class AuthController implements AuthApi {
 
-    private final AuthenticationConfiguration authentication;
+    private static final Logger LOG = LoggerFactory.getLogger(AuthController.class);
+
+    private final LoginGuard guard;
     private final UserDetailsService userDetails;
     private final UserUseCases users;
     private final TokenService tokens;
-    private final LoginThrottle throttle;
+    private final HttpServletRequest request;
 
-    AuthController(AuthenticationConfiguration authentication, UserDetailsService userDetails, UserUseCases users,
-                   TokenService tokens, LoginThrottle throttle) {
-        this.authentication = authentication;
+    AuthController(LoginGuard guard, UserDetailsService userDetails, UserUseCases users, TokenService tokens,
+                   HttpServletRequest request) {
+        this.guard = guard;
         this.userDetails = userDetails;
         this.users = users;
         this.tokens = tokens;
-        this.throttle = throttle;
+        this.request = request;
     }
 
     @Override
     public SessionDto login(LoginInputDto in) {
-        String username = in.getUsername().strip();
-        throttle.check(username);
-        Authentication authenticated;
-        try {
-            authenticated = manager().authenticate(
-                    UsernamePasswordAuthenticationToken.unauthenticated(username, in.getPassword()));
-        } catch (AuthenticationException e) {
-            throttle.failed(username);
-            throw new DomainException(ErrorCode.BAD_CREDENTIALS, "Unknown user name or wrong password");
-        }
-        throttle.succeeded(username);
-        String name = authenticated.getName();
-        // read again: the login may have upgraded a legacy password hash
-        return session(name, tokens.login(name, userDetails.loadUserByUsername(name).getPassword()));
+        String name = checkPassword(in.getUsername().strip(), in.getPassword(), ErrorCode.BAD_CREDENTIALS,
+                "Unknown user name or wrong password");
+        LOG.info("Login: user {} from {}", name, request.getRemoteAddr());
+        return newSession(name);
+    }
+
+    /** The answer carries a new session: the old token, like every other one of the user, ends with the password. */
+    @Override
+    @PreAuthorize(Permissions.AUTHENTICATED)
+    public SessionDto changePassword(ChangePasswordInputDto in) {
+        String name = checkPassword(SecurityContextHolder.getContext().getAuthentication().getName(),
+                in.getCurrentPassword(), ErrorCode.WRONG_PASSWORD, "The current password is wrong");
+        users.changeOwnPassword(Username.of(name), in.getNewPassword());
+        LOG.info("Password changed: user {} from {}", name, request.getRemoteAddr());
+        return newSession(name);
     }
 
     @Override
@@ -88,12 +92,22 @@ class AuthController implements AuthApi {
                 UserController.toDto(users.getUser(Username.of(username))));
     }
 
-    private AuthenticationManager manager() {
+    /** The user's name as stored; {@code refusal} when the password is wrong. */
+    private String checkPassword(String username, String password, ErrorCode refusal, String message) {
         try {
-            return authentication.getAuthenticationManager();
-        } catch (Exception e) {
-            throw new IllegalStateException("No authentication manager", e);
+            return guard.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(username, password),
+                    request.getRemoteAddr()).getName();
+        } catch (LoginGuard.TooManyAttemptsException e) {
+            throw new DomainException(ErrorCode.TOO_MANY_ATTEMPTS, e.getMessage())
+                    .with("retryAfterSeconds", e.retryAfterSeconds());
+        } catch (AuthenticationException e) {
+            throw new DomainException(refusal, message);
         }
+    }
+
+    private SessionDto newSession(String name) {
+        // read again: the login may have upgraded a legacy password hash
+        return session(name, tokens.login(name, userDetails.loadUserByUsername(name).getPassword()));
     }
 
     private static OffsetDateTime utc(Instant instant) {

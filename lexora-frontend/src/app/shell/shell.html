@@ -16,8 +16,10 @@
   </a>
   <lx-global-search />
   <div class="user">
-    <span class="user-name">{{ fullName() }}</span>
-    <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+    <a routerLink="/mot-de-passe" class="account" [attr.aria-label]="fullName() + ', ' + t().shell.changePassword" [title]="t().shell.changePassword">
+      <span class="user-name">{{ fullName() }}</span>
+      <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+    </a>
     <lx-lang-toggle class="lang" />
     <button type="button" class="icon-btn" (click)="logout()" [attr.aria-label]="t().shell.logout" [title]="t().shell.logout">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path><path d="m10 17-5-5 5-5"></path><path d="M5 12h11"></path></svg>
