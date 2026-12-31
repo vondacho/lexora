@@ -180,6 +180,7 @@ On an empty database Liquibase creates the tables; to bring the legacy MySQL dat
 | `LEXORA_SECURITY_BASIC_AUTH` | `true` | Accept HTTP Basic credentials (scripts, curl); `false` leaves only the token login |
 | `LEXORA_SECURITY_TOKEN_SECRET` | random | Key signing the session tokens, at least 32 characters; random means a restart ends every session |
 | `lexora.security.token-idle`, `token-max` | `1h`, `8h` | A session ends after this time without activity, and at the latest this time after the login |
+| `LEXORA_SECURITY_MAX_FAILURES_PER_ADDRESS` | `30` | Failed logins from one address within 15 minutes, whatever the user names, before it waits five minutes; `0` for no limit |
 | `LEXORA_LIQUIBASE_ENABLED` | `true` | Run the database migrations at startup |
 | `LEXORA_QR_BILL_IBAN`, `..._CREDITOR_NAME`, `..._STREET`, `..._HOUSE_NUMBER`, `..._POSTAL_CODE`, `..._TOWN` | empty | Creditor of the QR-bills; no QR-bill while the IBAN is empty. See [documents](docs/documents.md). |
 | `LEXORA_DOCUMENTS_FONT_FILE` | empty | TrueType font embedded in the documents (Helvetica otherwise) |
@@ -203,7 +204,12 @@ upgrade as before) and answers a signed token (JWT, HS256) that the browser send
 - `POST /api/auth/logout` ends the session on the server: its tokens are refused afterwards. A password change or a
   deleted user ends their sessions too; rights are read from the database on each call, so a change applies at once;
 - after five failed logins for one user name within 15 minutes, logins of that name wait five minutes (429).
-  Failures over HTTP Basic count too, and Basic calls of that name wait as well;
+  Failures over HTTP Basic count too, and Basic calls of that name wait as well. After 30 failures from one address,
+  whatever the names, that address waits too (`max-failures-per-address`);
+- a new password has at least 12 characters. Each user changes their own (`PUT /api/auth/password`, a click on their
+  name in the header); older, shorter ones stay valid until changed;
+- logins, failures, pauses and password changes are logged with the user and the address, never an unknown user name:
+  it may be a password typed in the wrong field;
 - the token holds the user name, a session id, the login time and a fingerprint of the password hash, never rights;
 - ended sessions are kept in memory, and without `token-secret` the signing key is random: a restart ends every
   session. Set `LEXORA_SECURITY_TOKEN_SECRET` to keep sessions across restarts.

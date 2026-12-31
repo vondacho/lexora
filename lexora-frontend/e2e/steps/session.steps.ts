@@ -1,13 +1,15 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import { Ensure, equals, isPresent, not, includes, matches } from '@serenity-js/assertions';
 import { type Actor, actorInTheSpotlight, notes } from '@serenity-js/core';
-import { GetRequest, LastResponse, Send } from '@serenity-js/rest';
+import { GetRequest, LastResponse, PostRequest, Send } from '@serenity-js/rest';
 import { isVisible, Navigate, Text } from '@serenity-js/web';
 import { DEMO } from '../support/actors';
 import { BrowserStorage, CurrentPath, SessionToken } from '../screenplay/questions/browser';
-import { LogIn, LogOut } from '../screenplay/tasks/session';
+import { ChangePassword, LogIn, LogOut } from '../screenplay/tasks/session';
 import type { OfficeNotes } from '../screenplay/tasks/notes';
 import { LoginForm } from '../screenplay/ui/login';
+import { PasswordForm } from '../screenplay/ui/password';
+import { LogInToTheApi } from '../screenplay/tasks/api';
 import { Shell } from '../screenplay/ui/shell';
 
 Given('{actor} is logged in', (actor: Actor) => actor.attemptsTo(LogIn.fromTheStartAs(DEMO.username, DEMO.password)));
@@ -18,6 +20,23 @@ When('{actor} logs in as {string} with the password {string}', async (actor: Act
   }
   await actor.attemptsTo(LogIn.as(username, password));
 });
+
+Given('{actor} has a colleague {string} with the password {string}', async (actor: Actor, username: string, password: string) => {
+  await actor.attemptsTo(LogInToTheApi(DEMO.username, DEMO.password));
+  const token = (await actor.answer(LastResponse.body<{ token: string }>())).token;
+  await actor.attemptsTo(
+    Send.a(PostRequest.to('/api/users').with({ username, password, shortcut: username.slice(0, 3) }).using({ headers: { Authorization: `Bearer ${token}` } })),
+    Ensure.that(LastResponse.status(), equals(201)),
+  );
+});
+
+When('{actor} changes her password from {string} to {string}', (actor: Actor, current: string, next: string) =>
+  actor.attemptsTo(ChangePassword(current, next)),
+);
+
+Then('{actor} is told {string}', (actor: Actor, message: string) =>
+  actor.attemptsTo(Ensure.eventually(Text.of(PasswordForm.confirmation()), equals(message))),
+);
 
 When('{actor} opens {string} without being logged in', (actor: Actor, path: string) => actor.attemptsTo(Navigate.to(path)));
 

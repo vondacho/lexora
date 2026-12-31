@@ -52,13 +52,13 @@ password is changed into a bcrypt hash at its first login.
 # MySQL
 docker compose exec mysql sh -c 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" lexora' <<'SQL'
 INSERT INTO all_users (user_name, user_pswd, user_first_name, user_last_name, user_shortcut)
-VALUES ('admin', MD5('a long temporary password'), 'Admin', 'Lexora', 'adm');
+VALUES ('admin', MD5('<a temporary password of your own>'), 'Admin', 'Lexora', 'adm');
 INSERT INTO all_grants (gran_user_name, gran_module_name, gran_page_name) VALUES ('admin', 'admin', 'users');
 SQL
 # PostgreSQL: the same two statements, with md5(...)
 docker compose exec -T postgres psql -U lexora -d lexora <<'SQL'
 INSERT INTO all_users (user_name, user_pswd, user_first_name, user_last_name, user_shortcut)
-VALUES ('admin', md5('a long temporary password'), 'Admin', 'Lexora', 'adm');
+VALUES ('admin', md5('<a temporary password of your own>'), 'Admin', 'Lexora', 'adm');
 INSERT INTO all_grants (gran_user_name, gran_module_name, gran_page_name) VALUES ('admin', 'admin', 'users');
 SQL
 ```
@@ -71,8 +71,10 @@ the README. Fixed by the deployment:
 - **HTTP Basic is off** (`LEXORA_SECURITY_BASIC_AUTH=false`): only the web application's token login is accepted.
 - **Passwords are stored as bcrypt** (`LEXORA_SECURITY_LEGACY_PASSWORD_HASHING=false`): the PHP application is retired, so the MD5 hashes it wrote are replaced at each user's next login.
 - **Session tokens survive restarts**, signed with `LEXORA_SECURITY_TOKEN_SECRET`. Changing the secret logs everyone out.
-- **The application trusts Caddy's forwarded headers** (`SERVER_FORWARD_HEADERS_STRATEGY=framework`), so it knows it is served over HTTPS.
-- **Responses carry security headers:** Caddy sends HSTS, `nosniff` and `same-origin` with every response; the application sends `nosniff` and `same-origin` itself too.
+- **The application trusts Caddy's forwarded headers** (`SERVER_FORWARD_HEADERS_STRATEGY=native`), so it knows it is served over HTTPS and from which address each user comes.
+- **No other site may call the API** (`LEXORA_SECURITY_ALLOWED_ORIGINS` empty).
+- **Logins are logged:** `docker compose logs lexora | grep -E 'Login|Password'` shows each login, failure and pause with the user and the address.
+- **Responses carry security headers:** Caddy sends HSTS, `nosniff` and `same-origin` with every response; the application sends `nosniff` and `same-origin` itself too, and a Content-Security-Policy that lets the pages run their own scripts only.
 
 ## Switch-over
 

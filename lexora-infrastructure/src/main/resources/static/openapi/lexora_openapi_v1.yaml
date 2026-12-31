@@ -1219,7 +1219,8 @@ paths:
       description: |
         Public. The token is valid one hour (`expiresAt`) and renewed by `POST /api/auth/refresh` while the user is
         active, never beyond `sessionEndsAt` (eight hours after the login). After five failures for one user name
-        within 15 minutes, logins of that name are refused for five minutes (429, `TOO_MANY_ATTEMPTS`).
+        within 15 minutes, logins of that name are refused for five minutes (429, `TOO_MANY_ATTEMPTS`); so are all
+        logins from one address after more failures (30 by default), whatever the names.
       security: []
       requestBody:
         required: true
@@ -1235,6 +1236,20 @@ paths:
       description: Needs a valid token; the new one keeps the end of the session.
       responses:
         '200': { description: The new token, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/auth/password:
+    put:
+      tags: [Auth]
+      operationId: changePassword
+      summary: Change one's own password
+      description: |
+        Any user. Asks for the current password (422 `WRONG_PASSWORD`, limited like the login). The new one has 12
+        characters or more (422 `PASSWORD_TOO_SHORT`). Every session of the user ends; the answer opens a new one.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ChangePasswordInput' } } }
+      responses:
+        '200': { description: Changed, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
         default: { $ref: '#/components/responses/Problem' }
   /api/auth/logout:
     post:
@@ -1483,6 +1498,8 @@ components:
             - USER_EXISTS
             - UNKNOWN_GRANT
             - OWN_ACCESS
+            - PASSWORD_TOO_SHORT
+            - WRONG_PASSWORD
         params:
           type: object
           additionalProperties: true
@@ -2234,14 +2251,14 @@ components:
       required: [username, password, shortcut]
       properties:
         username: { type: string, minLength: 1, maxLength: 16 }
-        password: { type: string, minLength: 1, format: password }
+        password: { type: string, minLength: 1, format: password, description: 12 characters or more }
         firstName: { type: string, maxLength: 20 }
         lastName: { type: string, maxLength: 30 }
         shortcut: { type: string, minLength: 1, maxLength: 3 }
     UpdateUserInput:
       type: object
       properties:
-        password: { type: string, format: password, description: 'New password, absent to keep the current one' }
+        password: { type: string, format: password, description: 'New password, 12 characters or more; absent to keep the current one' }
         firstName: { type: string, maxLength: 20 }
         lastName: { type: string, maxLength: 30 }
         shortcut: { type: string, maxLength: 3 }
@@ -2267,6 +2284,12 @@ components:
       properties:
         username: { type: string, minLength: 1, maxLength: 16 }
         password: { type: string, minLength: 1, format: password }
+    ChangePasswordInput:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, minLength: 1, format: password }
+        newPassword: { type: string, minLength: 1, format: password, description: 12 characters or more }
     Session:
       type: object
       required: [token, expiresAt, sessionEndsAt, user]

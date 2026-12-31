@@ -77,7 +77,7 @@ export const ERROR_MESSAGES_FR: Record<Problem.CodeEnum, Translate> = {
   FORBIDDEN: () => 'Vos droits ne permettent pas cette opération.',
   UNAUTHENTICATED: () => 'Connectez-vous pour continuer.',
   BAD_CREDENTIALS: () => 'Nom d’utilisateur ou mot de passe incorrect.',
-  TOO_MANY_ATTEMPTS: (p) => `Trop d’essais manqués pour ce nom d’utilisateur. Réessayez dans ${minutes(p)} min.`,
+  TOO_MANY_ATTEMPTS: (p) => `Trop d’essais manqués. Réessayez dans ${minutes(p)} min.`,
   SESSION_ENDED: () => 'Votre session a pris fin. Reconnectez-vous pour continuer.',
   FIELD_MANDATORY: (p) => 'Indiquez ' + name(p, 'field', 'le champ obligatoire') + '.',
   FIELD_TOO_LONG: (p) => `Texte trop long pour ${name(p, 'field', 'ce champ')} (${v(p, 'max')} caractères au plus).`,
@@ -119,6 +119,8 @@ export const ERROR_MESSAGES_FR: Record<Problem.CodeEnum, Translate> = {
   USER_EXISTS: (p) => `L’utilisateur « ${v(p, 'username')} » existe déjà.`,
   UNKNOWN_GRANT: (p) => `Le droit « ${v(p, 'grant')} » n’existe pas.`,
   OWN_ACCESS: () => 'Vous ne pouvez ni supprimer votre propre compte ni retirer votre droit de gérer les utilisateurs.',
+  PASSWORD_TOO_SHORT: (p) => `Le mot de passe a au moins ${v(p, 'min')} caractères.`,
+  WRONG_PASSWORD: () => 'Le mot de passe actuel est incorrect.',
 };
 
 const NAMES_EN: Record<string, string> = {
@@ -174,7 +176,7 @@ export const ERROR_MESSAGES_EN: Record<Problem.CodeEnum, Translate> = {
   FORBIDDEN: () => 'Your rights do not allow this operation.',
   UNAUTHENTICATED: () => 'Log in to go on.',
   BAD_CREDENTIALS: () => 'Wrong user name or password.',
-  TOO_MANY_ATTEMPTS: (p) => `Too many failed attempts for this user name. Try again in ${minutes(p)} min.`,
+  TOO_MANY_ATTEMPTS: (p) => `Too many failed attempts. Try again in ${minutes(p)} min.`,
   SESSION_ENDED: () => 'Your session has ended. Log in again to go on.',
   FIELD_MANDATORY: (p) => 'Enter ' + nameEn(p, 'field', 'the mandatory field') + '.',
   FIELD_TOO_LONG: (p) => `Text too long for ${nameEn(p, 'field', 'this field')} (${v(p, 'max')} characters at most).`,
@@ -216,6 +218,8 @@ export const ERROR_MESSAGES_EN: Record<Problem.CodeEnum, Translate> = {
   USER_EXISTS: (p) => `The user “${v(p, 'username')}” already exists.`,
   UNKNOWN_GRANT: (p) => `The grant “${v(p, 'grant')}” does not exist.`,
   OWN_ACCESS: () => 'You cannot delete your own account nor remove your own right to manage users.',
+  PASSWORD_TOO_SHORT: (p) => `A password has at least ${v(p, 'min')} characters.`,
+  WRONG_PASSWORD: () => 'The current password is wrong.',
 };
 
 /** The text of a problem returned by the API in the current language, or null when it carries no known code. */

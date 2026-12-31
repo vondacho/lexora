@@ -12,6 +12,7 @@ import { shellFr } from '../shell/shell.i18n';
 import { loginFr } from '../features/login/login.i18n';
 import { settingsFr } from '../features/settings/settings.i18n';
 import { usersFr } from '../features/users/users.i18n';
+import { passwordFr } from '../features/password/password.i18n';
 import { paidFr } from '../features/paid/paid.i18n';
 
 /** French texts of the interface, one section per screen. */
@@ -31,6 +32,7 @@ export const fr = {
   settings: settingsFr,
   users: usersFr,
   paid: paidFr,
+  password: passwordFr,
 };
 
 export type Messages = typeof fr;

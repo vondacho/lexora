@@ -80,6 +80,11 @@ export const routes: Routes = [
         data: { titleKey: 'users' },
         loadComponent: () => import('./features/users/users-page').then((m) => m.UsersPage),
       },
+      {
+        path: 'mot-de-passe',
+        data: { titleKey: 'password' },
+        loadComponent: () => import('./features/password/password-page').then((m) => m.PasswordPage),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

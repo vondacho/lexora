@@ -49,7 +49,8 @@
                 </div>
                 <div class="field">
                   <label for="new-password">{{ tx().users.fields.password }}</label>
-                  <input id="new-password" name="password" type="password" class="input" required autocomplete="new-password" [(ngModel)]="draft.password" />
+                  <input id="new-password" name="password" type="password" class="input" required autocomplete="new-password" [(ngModel)]="draft.password" aria-describedby="new-password-hint" />
+                  <span id="new-password-hint" class="hint">{{ tx().users.fields.passwordHint(passwordMin) }}</span>
                 </div>
                 <div class="field">
                   <label for="new-first">{{ tx().users.fields.firstName }}</label>
@@ -66,7 +67,7 @@
                 </div>
               </div>
               <div class="actions">
-                <button type="submit" class="btn btn-primary" [disabled]="busy() || !draft.username.trim() || !draft.password || !draft.shortcut.trim()">
+                <button type="submit" class="btn btn-primary" [disabled]="busy() || !draft.username.trim() || !longEnough(draft.password) || !draft.shortcut.trim()">
                   {{ busy() ? tx().common.saving : tx().users.create }}
                 </button>
                 <button type="button" class="btn" (click)="creating.set(false)">{{ tx().common.cancel }}</button>
@@ -90,11 +91,12 @@
                 </div>
                 <div class="field">
                   <label for="password">{{ tx().users.fields.newPassword }}</label>
-                  <input id="password" name="password" type="password" class="input" autocomplete="new-password" [(ngModel)]="profile.password" [placeholder]="tx().users.fields.newPasswordHint" />
+                  <input id="password" name="password" type="password" class="input" autocomplete="new-password" [(ngModel)]="profile.password" [placeholder]="tx().users.fields.newPasswordHint" aria-describedby="password-hint" />
+                  <span id="password-hint" class="hint">{{ tx().users.fields.passwordHint(passwordMin) }}</span>
                 </div>
               </div>
               <div class="actions">
-                <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ busy() ? tx().common.saving : tx().common.save }}</button>
+                <button type="submit" class="btn btn-primary" [disabled]="busy() || (!!profile.password && !longEnough(profile.password))">{{ busy() ? tx().common.saving : tx().common.save }}</button>
               </div>
             </form>
 

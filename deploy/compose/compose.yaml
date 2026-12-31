@@ -21,8 +21,11 @@ services:
       LEXORA_SECURITY_BASIC_AUTH: "false"
       # the PHP application is retired: new passwords in bcrypt, MD5 ones upgraded at the next login
       LEXORA_SECURITY_LEGACY_PASSWORD_HASHING: "false"
-      # links and redirects use the https address Caddy received
-      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      # links use the https address Caddy received; native (Tomcat) reads the client's address so that it cannot be
+      # forged: the login log and the limit of failures per address rely on it
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      # the web application is served from the same origin: no other site may call the API
+      LEXORA_SECURITY_ALLOWED_ORIGINS: ""
       LEXORA_QR_BILL_IBAN: ${LEXORA_QR_BILL_IBAN:-}
       LEXORA_QR_BILL_CREDITOR_NAME: ${LEXORA_QR_BILL_CREDITOR_NAME:-}
       LEXORA_QR_BILL_STREET: ${LEXORA_QR_BILL_STREET:-}

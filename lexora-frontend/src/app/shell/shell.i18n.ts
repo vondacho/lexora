@@ -20,6 +20,7 @@ export const shellFr = {
     results: (n: number) => (n > 1 ? `${n} résultats` : `${n} résultat`),
   },
   logout: 'Se déconnecter',
+  changePassword: 'Changer mon mot de passe',
   mainNav: 'Navigation principale',
   closeMenu: 'Fermer le menu',
   showMenu: 'Afficher le menu',
@@ -40,6 +41,7 @@ export const shellFr = {
     accounts: 'Comptes de tutelle',
     paid: 'Documents payés',
     login: 'Connexion',
+    password: 'Mot de passe',
   },
 };
 
@@ -64,6 +66,7 @@ export const shellEn: typeof shellFr = {
     results: (n: number) => (n !== 1 ? `${n} results` : `${n} result`),
   },
   logout: 'Log out',
+  changePassword: 'Change my password',
   mainNav: 'Main navigation',
   closeMenu: 'Close the menu',
   showMenu: 'Show the menu',
@@ -83,5 +86,6 @@ export const shellEn: typeof shellFr = {
     accounts: 'Guardianship accounts',
     paid: 'Paid documents',
     login: 'Log in',
+    password: 'Password',
   },
 };
