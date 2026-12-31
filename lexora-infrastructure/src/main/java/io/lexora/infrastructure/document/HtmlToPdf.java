@@ -11,14 +11,19 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Set;
 
-/** Turns an HTML page into a PDF with OpenHTMLtoPDF, with the configured font and no external resources. */
+/** Turns an HTML page into a PDF with OpenHTMLtoPDF, with the configured fonts and no external resources. */
 @Component
 class HtmlToPdf {
 
     static {
         PdfLogging.install();
     }
+
+    /** Fonts every PDF reader has: Times, Helvetica and Courier. */
+    private static final Set<String> BUILT_IN = Set.of("serif", "sans-serif", "monospace");
+    private static final String STATEMENT_FAMILY = "lexora-statement";
 
     private final DocumentProperties properties;
     private final BrandingProperties branding;
@@ -30,7 +35,13 @@ class HtmlToPdf {
 
     /** CSS font-family of the documents. */
     String fontFamily() {
-        return hasFont() ? "'" + properties.fontFamily() + "', sans-serif" : "sans-serif";
+        return family(properties.fontFile(), properties.fontFamily());
+    }
+
+    /** CSS font-family of the invoice statements: the one of the documents unless another is configured. */
+    String statementFontFamily() {
+        String font = properties.statementFontFile();
+        return font == null || font.isBlank() ? fontFamily() : family(font, STATEMENT_FAMILY);
     }
 
     byte[] render(String html) {
@@ -44,8 +55,11 @@ class HtmlToPdf {
                 .useUriResolver((base, uri) -> uri != null && uri.startsWith("data:") ? uri : null)
                 .withProducer(branding.productName())
                 .toStream(out);
-        if (hasFont()) {
+        if (isFile(properties.fontFile())) {
             builder.useFont(new File(properties.fontFile()), properties.fontFamily());
+        }
+        if (isFile(properties.statementFontFile())) {
+            builder.useFont(new File(properties.statementFontFile()), STATEMENT_FAMILY);
         }
         try {
             builder.run();
@@ -55,7 +69,14 @@ class HtmlToPdf {
         return out.toByteArray();
     }
 
-    private boolean hasFont() {
-        return properties.fontFile() != null && !properties.fontFile().isBlank();
+    private static String family(String font, String name) {
+        if (isFile(font)) {
+            return "'" + name + "', sans-serif";
+        }
+        return font == null || font.isBlank() ? "sans-serif" : font;
+    }
+
+    private static boolean isFile(String font) {
+        return font != null && !font.isBlank() && !BUILT_IN.contains(font);
     }
 }

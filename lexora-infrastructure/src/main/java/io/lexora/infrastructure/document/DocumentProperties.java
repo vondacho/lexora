@@ -8,8 +8,10 @@ import org.springframework.core.io.Resource;
  *
  * @param city        place written before the date ("Neuchâtel, le ...")
  * @param signature   name under the letters
- * @param fontFile    TrueType font to embed, or empty for the built-in Helvetica
+ * @param fontFile    TrueType font to embed, or a built-in one: {@code serif}, {@code sans-serif} (when empty) or
+ *                    {@code monospace}
  * @param fontFamily  CSS name given to that font
+ * @param statementFontFile font of the invoice statement, in the same way; empty for the one of the letters
  * @param qrBill      creditor of the QR-bills; no QR-bill without IBAN
  */
 @ConfigurationProperties(prefix = "lexora.documents")
@@ -21,6 +23,7 @@ public record DocumentProperties(
         Resource footerImage,
         String fontFile,
         String fontFamily,
+        String statementFontFile,
         QrBill qrBill) {
 
     public DocumentProperties {

@@ -2,7 +2,9 @@ package io.lexora.infrastructure.web;
 
 import com.jayway.jsonpath.JsonPath;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,6 +18,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -102,6 +105,58 @@ class DocumentApiTest {
         call(post("/api/invoices/" + invoiceId + "/document"), """
                 {"modelId": %d}""".formatted(modelId)).andExpect(status().isOk());
         call(get("/api/folders/" + folderId + "/tickets"), null).andExpect(jsonPath("$", hasSize(2)));
+    }
+
+    @Test
+    void the_qr_bill_is_an_option_and_has_its_own_page() throws Exception {
+        long invoiceId = invoice();
+        long modelId = model("Facture", "INVOICE", "Texte", "layout_invoice.php", "layout_invoice_detail.php");
+        call(get("/api/settings/invoicing"), null).andExpect(jsonPath("$.qrBillAvailable").value(true));
+
+        List<String> without = pages(call(post("/api/invoices/" + invoiceId + "/document"), """
+                {"modelId": %d, "mergeAddresses": true, "qrBill": false}""".formatted(modelId)).andReturn());
+        assertThat(without).hasSize(2).noneMatch(page -> page.contains("Récépissé"));
+        call(get("/api/folders/" + folderId + "/tickets"), null).andExpect(jsonPath("$", hasSize(0)));
+
+        List<String> with = pages(call(post("/api/invoices/" + invoiceId + "/document"), """
+                {"modelId": %d, "mergeAddresses": true, "qrBill": true}""".formatted(modelId)).andReturn());
+        assertThat(with).hasSize(3);
+        assertThat(with.get(2)).contains("Récépissé").doesNotContain("solde dû", "page 1");
+    }
+
+    @Test
+    void the_statement_is_numbered_and_has_the_letterhead_on_its_first_page_only() throws Exception {
+        for (int i = 1; i <= 80; i++) {
+            call(post("/api/folders/" + folderId + "/honoraries"), """
+                    {"date": "2026-02-01", "description": "Entretien %d", "minutes": 10, "hourlyRate": 150}""".formatted(i))
+                    .andExpect(status().isCreated());
+        }
+        long invoiceId = invoice();
+        long modelId = model("Facture", "INVOICE", "Texte de la lettre", "layout_invoice.php", "layout_invoice_detail.php");
+
+        MvcResult result = call(post("/api/invoices/" + invoiceId + "/document"), """
+                {"modelId": %d}""".formatted(modelId)).andExpect(status().isOk()).andReturn();
+
+        // two copies, each: letter, statement, QR-bill
+        List<String> pages = pages(result);
+        int perCopy = pages.size() / 2;
+        int statement = perCopy - 2;
+        assertThat(statement).isGreaterThan(1);
+        List<Integer> images = imagesPerPage(result);
+        // application-test.yml gives the statement another font
+        assertThat(fonts(result, 0)).anyMatch(f -> f.startsWith("Helvetica")).noneMatch(f -> f.startsWith("Times"));
+        assertThat(fonts(result, 1)).anyMatch(f -> f.startsWith("Times")).noneMatch(f -> f.startsWith("Helvetica"));
+        for (int copy = 0; copy < 2; copy++) {
+            int letter = copy * perCopy;
+            assertThat(pages.get(letter)).contains("Texte de la lettre").doesNotContain("page 1");
+            assertThat(images.get(letter)).isEqualTo(2);        // letterhead and footer
+            for (int n = 1; n <= statement; n++) {
+                assertThat(pages.get(letter + n)).contains("page " + n + " / " + statement);
+                assertThat(images.get(letter + n)).isEqualTo(n == 1 ? 2 : 1);
+            }
+            assertThat(pages.get(letter + statement)).contains("solde dû");
+            assertThat(pages.get(letter + statement + 1)).contains("Récépissé").doesNotContain("page ");
+        }
     }
 
     @Test
@@ -229,6 +284,44 @@ class DocumentApiTest {
             PDFTextStripper stripper = new PDFTextStripper();
             stripper.setSortByPosition(true);
             return stripper.getText(pdf);
+        }
+    }
+
+    private static List<String> pages(MvcResult result) throws Exception {
+        try (PDDocument pdf = Loader.loadPDF(result.getResponse().getContentAsByteArray())) {
+            List<String> pages = new ArrayList<>();
+            PDFTextStripper stripper = new PDFTextStripper();
+            stripper.setSortByPosition(true);
+            for (int i = 1; i <= pdf.getNumberOfPages(); i++) {
+                stripper.setStartPage(i);
+                stripper.setEndPage(i);
+                pages.add(stripper.getText(pdf));
+            }
+            return pages;
+        }
+    }
+
+    private static List<Integer> imagesPerPage(MvcResult result) throws Exception {
+        try (PDDocument pdf = Loader.loadPDF(result.getResponse().getContentAsByteArray())) {
+            List<Integer> images = new ArrayList<>();
+            for (PDPage page : pdf.getPages()) {
+                int count = 0;
+                for (COSName name : page.getResources().getXObjectNames()) {
+                    count += page.getResources().isImageXObject(name) ? 1 : 0;
+                }
+                images.add(count);
+            }
+            return images;
+        }
+    }
+
+    private static List<String> fonts(MvcResult result, int page) throws Exception {
+        try (PDDocument pdf = Loader.loadPDF(result.getResponse().getContentAsByteArray())) {
+            List<String> fonts = new ArrayList<>();
+            for (COSName name : pdf.getPage(page).getResources().getFontNames()) {
+                fonts.add(pdf.getPage(page).getResources().getFont(name).getName());
+            }
+            return fonts;
         }
     }
 

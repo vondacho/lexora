@@ -31,8 +31,9 @@ import java.util.Base64;
 import java.util.List;
 
 /**
- * Renders documents with OpenHTMLtoPDF from an HTML page laid out like the legacy TCPDF documents, then appends a
- * QR-bill payment part to each copy that has something to pay.
+ * Renders documents with OpenHTMLtoPDF from HTML pages laid out like the legacy TCPDF documents. Each copy is made of
+ * sections, every one a PDF of its own: the letter, the invoice statement (so that its pages are numbered from 1 and
+ * only its first page has the letterhead), then the QR-bill on its own page if there is one.
  */
 @Component
 class PdfDocumentRenderer implements DocumentRenderer {
@@ -40,6 +41,14 @@ class PdfDocumentRenderer implements DocumentRenderer {
     /** User templates may format text, but not load images or run scripts. */
     private static final Safelist CONTENT_SAFELIST = Safelist.relaxed().removeTags("img")
             .addAttributes(":all", "style", "align");
+
+    /** The statement may run over several pages: numbered, with the letterhead on the first one only. */
+    private static final String STATEMENT_PAGES = """
+            @page { margin-top: 20mm; @top-right { content: none; } }
+            @page :first { margin-top: 45mm; @top-right { content: element(header); } }
+            .page-number { text-align: right; font-size: 8pt; margin-bottom: 1mm; }
+            .page-number:before { content: "page " counter(page) " / " counter(pages); }
+            """;
 
     private final DocumentProperties properties;
     private final HtmlToPdf htmlToPdf;
@@ -65,11 +74,15 @@ class PdfDocumentRenderer implements DocumentRenderer {
         try (PDDocument result = new PDDocument()) {
             PDFMergerUtility merger = new PDFMergerUtility();
             for (PrintJob.Copy copy : job.copies()) {
-                try (PDDocument copyDocument = Loader.loadPDF(htmlToPdf.render(new Page(job, copy).html()))) {
-                    if (copy.paymentSlip() != null) {
-                        appendQrBill(copyDocument, copy.paymentSlip());
+                boolean first = true;
+                for (PrintJob.PageKind kind : job.pages()) {
+                    try (PDDocument section = Loader.loadPDF(htmlToPdf.render(new Section(job, copy, kind, first).html()))) {
+                        merger.appendDocument(result, section);
                     }
-                    merger.appendDocument(result, copyDocument);
+                    first = false;
+                }
+                if (copy.paymentSlip() != null) {
+                    appendQrBill(result, copy.paymentSlip());
                 }
             }
             PDDocumentInformation info = result.getDocumentInformation();
@@ -86,42 +99,42 @@ class PdfDocumentRenderer implements DocumentRenderer {
 
     // ----- HTML -------------------------------------------------------------------------------------------------
 
-    /** One copy: the pages of the template, all addressed to the copy's recipient first. */
-    private final class Page {
+    /** One section of a copy, addressed to the copy's recipient first; the copy's first one mentions the attachments. */
+    private final class Section {
 
         private final PrintJob job;
         private final PrintJob.Copy copy;
+        private final PrintJob.PageKind kind;
+        private final boolean first;
         private final StringBuilder html = new StringBuilder();
 
-        Page(PrintJob job, PrintJob.Copy copy) {
+        Section(PrintJob job, PrintJob.Copy copy, PrintJob.PageKind kind, boolean first) {
             this.job = job;
             this.copy = copy;
+            this.kind = kind;
+            this.first = first;
         }
 
         String html() {
-            html.append("<html><head><meta charset=\"UTF-8\"/><style>").append(css()).append("</style></head><body>");
+            html.append("<html><head><meta charset=\"UTF-8\"/><style>").append(css())
+                    .append(kind == PrintJob.PageKind.INVOICE_STATEMENT ? STATEMENT_PAGES : "").append("</style></head><body>");
             html.append("<div class=\"header\"><img src=\"").append(headerImage).append("\"/></div>");
-            html.append("<div class=\"footer\"><img src=\"").append(footerImage).append("\"/></div>");
-            if (job.attachments() > 0) {
+            html.append("<div class=\"footer\"><div class=\"page-number\"></div><img src=\"").append(footerImage).append("\"/></div>");
+            if (first && job.attachments() > 0) {
                 html.append("<div class=\"attachments\"><u>").append(job.attachments() > 1 ? "Annexes" : "Annexe")
                         .append("</u> : ment.</div>");
             }
-            boolean first = true;
-            for (PrintJob.PageKind kind : job.pages()) {
-                html.append(first ? "<div>" : "<div class=\"new-page\">");
-                addresses();
-                switch (kind) {
-                    case LETTER -> letter();
-                    case INVOICE_STATEMENT -> statement(job.statement());
-                }
-                html.append("</div>");
-                first = false;
+            addresses();
+            switch (kind) {
+                case LETTER -> letter();
+                case INVOICE_STATEMENT -> statement(job.statement());
             }
             return html.append("</body></html>").toString();
         }
 
         private String css() {
-            String font = htmlToPdf.fontFamily();
+            String font = kind == PrintJob.PageKind.INVOICE_STATEMENT
+                    ? htmlToPdf.statementFontFamily() : htmlToPdf.fontFamily();
             return """
                     @page { size: A4; margin: 45mm 10mm 28mm 18mm;
                       @top-right { content: element(header); }
@@ -133,7 +146,6 @@ class PdfDocumentRenderer implements DocumentRenderer {
                     .footer { position: running(footer); }
                     .footer img { width: 182mm; }
                     .attachments { position: running(attachments); font-size: 9pt; margin-bottom: 2mm; }
-                    .new-page { page-break-before: always; }
                     table { border-collapse: collapse; width: 100%%; }
                     td { vertical-align: top; padding: 0; }
                     .address { margin-bottom: 8mm; }
@@ -143,6 +155,7 @@ class PdfDocumentRenderer implements DocumentRenderer {
                     .signature { margin-top: 25mm; margin-left: 105mm; }
                     .statement { margin-top: 8mm; font-size: 9pt; }
                     .statement td { padding: 0.6mm 0; }
+                    .statement tr { page-break-inside: avoid; }
                     .num { text-align: right; }
                     .head td { font-weight: bold; border-bottom: 0.3pt solid #000; }
                     .total td { font-weight: bold; }

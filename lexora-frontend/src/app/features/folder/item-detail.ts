@@ -22,6 +22,7 @@ import { blobProblemMessage, problemMessage } from '../../shared/problem';
 import { latestRecall } from '../../shared/recalls';
 import { texts } from '../../i18n/i18n';
 import { loadable, Loadable } from '../home/home.model';
+import { FolderStore } from './folder-store';
 import { customerName, FolderData, invoiceRef, meansText, requestRef, TimelineItem } from './timeline.model';
 
 interface Fact {
@@ -92,6 +93,13 @@ interface Printable {
                   <input type="checkbox" [(ngModel)]="mergeAddresses" />
                   {{ tx().folder.detail.merge }}
                 </label>
+                <label class="check">
+                  <input type="checkbox" [disabled]="!qrAvailable()" [ngModel]="qrBill() && qrAvailable()" (ngModelChange)="qrBill.set($event)" />
+                  {{ tx().folder.detail.qrBill }}
+                </label>
+                @if (!qrAvailable()) {
+                  <p class="note muted">{{ tx().folder.detail.qrUnavailable }}</p>
+                }
                 <button type="button" class="btn btn-primary" [disabled]="printing()" (click)="print(p)">
                   {{ printing() ? tx().folder.detail.preparingPdf : tx().folder.detail.openPdf }}
                 </button>
@@ -131,6 +139,7 @@ interface Printable {
   `,
 })
 export class ItemDetail {
+  private readonly store = inject(FolderStore);
   private readonly auth = inject(AuthService);
   private readonly documents = inject(DocumentsService);
   private readonly templates = inject(TemplatesService);
@@ -153,6 +162,9 @@ export class ItemDetail {
   protected readonly error = signal<string | null>(null);
   protected readonly tx = texts;
   protected mergeAddresses = false;
+  protected readonly qrBill = signal(true);
+  /** False once the server says that it has no account for the QR-bills. */
+  protected readonly qrAvailable = computed(() => this.store.settings().qrBillAvailable !== false);
   protected readonly swiss = (iso: string) => formatDate(iso);
 
   private readonly names = computed(() => new Map(this.data().customers.map((c) => [c.id, customerName(c)])));
@@ -444,7 +456,7 @@ export class ItemDetail {
     this.printing.set(true);
     this.error.set(null);
     try {
-      const pdf = await firstValueFrom(printable.print({ modelId, mergeAddresses: this.mergeAddresses }));
+      const pdf = await firstValueFrom(printable.print({ modelId, mergeAddresses: this.mergeAddresses, qrBill: this.qrBill() }));
       openPdf(pdf, printable.fileName);
     } catch (e: unknown) {
       this.error.set(await blobProblemMessage(e, texts().common.pdfFailed));

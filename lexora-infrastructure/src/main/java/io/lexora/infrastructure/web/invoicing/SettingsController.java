@@ -3,6 +3,7 @@ package io.lexora.infrastructure.web.invoicing;
 import io.lexora.application.settings.SettingsUseCases;
 import io.lexora.domain.settings.BookingSettings;
 import io.lexora.domain.settings.InvoicingSettings;
+import io.lexora.infrastructure.document.DocumentProperties;
 import io.lexora.infrastructure.web.Json;
 import io.lexora.infrastructure.web.Permissions;
 import io.lexora.infrastructure.web.api.SettingsApi;
@@ -15,9 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
 class SettingsController implements SettingsApi {
 
     private final SettingsUseCases settings;
+    private final DocumentProperties documents;
 
-    SettingsController(SettingsUseCases settings) {
+    SettingsController(SettingsUseCases settings, DocumentProperties documents) {
         this.settings = settings;
+        this.documents = documents;
     }
 
     @Override
@@ -47,9 +50,10 @@ class SettingsController implements SettingsApi {
         return new BookingSettingsDto(Json.percent(changed.vatRate()));
     }
 
-    private static InvoicingSettingsDto toDto(InvoicingSettings s) {
+    private InvoicingSettingsDto toDto(InvoicingSettings s) {
         return new InvoicingSettingsDto(Json.amount(s.meetingHourlyRate()), Json.amount(s.standardHourlyRate()),
                 Json.percent(s.vatRate()))
-                .invoiceDelayDays(s.invoiceDelayDays()).requestDelayDays(s.requestDelayDays()).vatNumber(s.vatNumber());
+                .invoiceDelayDays(s.invoiceDelayDays()).requestDelayDays(s.requestDelayDays()).vatNumber(s.vatNumber())
+                .qrBillAvailable(documents.qrBill().isConfigured());
     }
 }

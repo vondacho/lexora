@@ -760,7 +760,7 @@ paths:
       summary: Print an invoice
       description: |
         One copy per active customer (or a single one with merged addresses), each followed by a QR-bill for what
-        its recipient still owes. Nothing is stored. Grant `invoicing:invoice_display`.
+        its recipient still owes unless `qrBill` is false. Nothing is stored. Grant `invoicing:invoice_display`.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/PrintInput' } } }
@@ -1996,6 +1996,7 @@ components:
           description: 'Letter text edited for this print (HTML or plain text, with $placeholders); the template text when absent'
         attachments: { type: integer, minimum: 0, maximum: 9, default: 0, description: 'Attachments mentioned on the first page (0: none)' }
         mergeAddresses: { type: boolean, default: false, description: One letter to all customers instead of one copy each }
+        qrBill: { type: boolean, default: true, description: 'QR-bill on its own page at the end of each copy that has something to pay' }
 
     # ----- bank statements ------------------------------------------------------------------------------------------
     BankStatementInput:
@@ -2122,6 +2123,7 @@ components:
         requestDelayDays: { type: integer, minimum: 0, maximum: 127, default: 0 }
         vatNumber: { type: string, maxLength: 10 }
         vatRatePercent: { $ref: '#/components/schemas/Percent' }
+        qrBillAvailable: { type: boolean, readOnly: true, description: 'Whether the account of the QR-bills is configured on the server; without it none is printed' }
     BookingSettings:
       type: object
       required: [vatRatePercent]
