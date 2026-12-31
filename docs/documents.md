@@ -31,7 +31,7 @@ office from the next page. No letterhead; page numbers at the bottom. File `rele
   statement (honoraries, discount, VAT, totals, advances and balance per customer), the others the letter (addresses,
   reference, title, text, signature). A template without layout prints one letter.
 - **Statement pages** are numbered on their own ("page 1 / 3", the letter and the QR-bill not counted) and have the
-  letterhead on the first page only.
+  letterhead on the first page only, the footer on the last page only.
 - **Placeholders** use the syntax of the legacy templates (`$amount` or `${amount}`): `issuerName`, `issuerShortcut`,
   `refNo`, `tvaNo` (VAT number of the invoicing settings), `date`, `delay`, `dueDate`, `modelTitle`, `invoiceDate`, `lastRecallDate`, `amount`,
   `amount_1..3`, and per customer `title_N`, `firstName_N`, `lastName_N`, `streetNo_N`, `zip_N`, `city_N`.

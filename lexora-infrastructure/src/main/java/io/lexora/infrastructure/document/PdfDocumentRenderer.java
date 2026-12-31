@@ -42,11 +42,19 @@ class PdfDocumentRenderer implements DocumentRenderer {
     private static final Safelist CONTENT_SAFELIST = Safelist.relaxed().removeTags("img")
             .addAttributes(":all", "style", "align");
 
-    /** The statement may run over several pages: numbered, with the letterhead on the first one only. */
+    /**
+     * The statement may run over several pages: all numbered, the letterhead on the first one only and the footer on
+     * the last one only. A running element shows from the page it stands on: the footer comes after the statement.
+     */
     private static final String STATEMENT_PAGES = """
-            @page { margin-top: 20mm; @top-right { content: none; } }
-            @page :first { margin-top: 45mm; @top-right { content: element(header); } }
-            .page-number { text-align: right; font-size: 8pt; margin-bottom: 1mm; }
+            @page { margin-top: 20mm; @top-right { content: none; }
+              @bottom-left { content: element(page-number) element(footer); vertical-align: top; } }
+            @page :first { margin-top: 45mm; @top-right { content: element(header); }
+              @bottom-left { content: element(attachments) element(page-number) element(footer); vertical-align: top; } }
+            /* its default margin would open an empty page after a statement that just fills the last one */
+            body { margin-bottom: 0; }
+            .page-number { position: running(page-number); padding-top: 2mm; margin-bottom: 1mm;
+              text-align: right; font-size: 8pt; }
             .page-number:before { content: "page " counter(page) " / " counter(pages); }
             """;
 
@@ -119,7 +127,9 @@ class PdfDocumentRenderer implements DocumentRenderer {
             html.append("<html><head><meta charset=\"UTF-8\"/><style>").append(css())
                     .append(kind == PrintJob.PageKind.INVOICE_STATEMENT ? STATEMENT_PAGES : "").append("</style></head><body>");
             html.append("<div class=\"header\"><img src=\"").append(headerImage).append("\"/></div>");
-            html.append("<div class=\"footer\"><div class=\"page-number\"></div><img src=\"").append(footerImage).append("\"/></div>");
+            String footer = "<div class=\"footer\"><img src=\"" + footerImage + "\"/></div>";
+            boolean statement = kind == PrintJob.PageKind.INVOICE_STATEMENT;
+            html.append(statement ? "<div class=\"page-number\"></div>" : footer);
             if (first && job.attachments() > 0) {
                 html.append("<div class=\"attachments\"><u>").append(job.attachments() > 1 ? "Annexes" : "Annexe")
                         .append("</u> : ment.</div>");
@@ -127,7 +137,10 @@ class PdfDocumentRenderer implements DocumentRenderer {
             addresses();
             switch (kind) {
                 case LETTER -> letter();
-                case INVOICE_STATEMENT -> statement(job.statement());
+                case INVOICE_STATEMENT -> {
+                    statement(job.statement());
+                    html.append(footer);
+                }
             }
             return html.append("</body></html>").toString();
         }
