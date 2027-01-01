@@ -70,6 +70,8 @@ footer p { flex: 1 1 260px; margin: 0; font-size: 13px; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th { padding: 4px 0; border-bottom: 1px solid var(--ink); text-align: left; }
 td { padding: 4px 0; vertical-align: top; }
+/* the date, apart from the wording */
+td:first-child:not([colspan]) { padding-right: 12px; white-space: nowrap; }
 .num { padding-left: 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sum td { padding-top: 12px; }
 .total td { font-weight: 600; }
