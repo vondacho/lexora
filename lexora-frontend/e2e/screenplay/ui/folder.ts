@@ -17,6 +17,7 @@ export const QuickEntry = {
   minutes: () => PageElement.located(By.id('q-min')).describedAs('the minutes of the session'),
   wording: () => PageElement.located(By.id('q-label')).describedAs('the wording of the session'),
   rate: () => PageElement.located(By.id('q-rate')).describedAs('the hourly rate of the session'),
+  expense: () => PageElement.located(By.id('q-expense')).describedAs('the expenses of the activity'),
   amount: () => PageElement.located(By.css('.quick .total')).describedAs('the amount of the session'),
   add: () => PageElement.located(By.css('.quick button[type=submit]')).describedAs('the « Ajouter » button'),
   saved: () => PageElement.located(By.css('.quick ~ .saved')).describedAs('the confirmation of the session'),

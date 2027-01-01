@@ -112,7 +112,7 @@ export function buildTimeline(data: FolderData, today: string): TimelineItem[] {
       ref: { kind: 'honorary', id: h.id },
       date: h.date ?? '',
       category: 'session',
-      letter: 'S',
+      letter: 'H', // honoraires: A is the advances
       title: h.description || t.session,
       sub: [
         h.minutes ? `${h.minutes} min · ${formatChf(h.hourlyRate)}/h` : '',

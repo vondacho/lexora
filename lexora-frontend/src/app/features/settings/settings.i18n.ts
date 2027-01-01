@@ -32,8 +32,8 @@ export const settingsFr = {
     none: 'Aucun statut proposé.',
   },
   wordings: {
-    title: 'Libellés des consultations',
-    help: 'Proposés à la saisie d’une consultation.',
+    title: 'Libellés des activités',
+    help: 'Proposés à la saisie d’une activité.',
     add: 'Ajouter un libellé',
     placeholder: 'ex. Séance de médiation',
     remove: (text: string) => `Retirer « ${text} »`,
@@ -77,8 +77,8 @@ export const settingsEn: typeof settingsFr = {
     none: 'No status offered.',
   },
   wordings: {
-    title: 'Session wordings',
-    help: 'Offered when entering a session.',
+    title: 'Activity wordings',
+    help: 'Offered when entering an activity.',
     add: 'Add a wording',
     placeholder: 'e.g. Mediation session',
     remove: (text: string) => `Remove “${text}”`,

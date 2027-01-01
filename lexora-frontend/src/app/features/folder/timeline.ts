@@ -6,6 +6,7 @@ import { fromCents, toCents, todayIso } from '../../shared/money';
 import { problemMessage } from '../../shared/problem';
 import { texts } from '../../i18n/i18n';
 import { ENTRY_TYPES, EntryType, rateOf, typeNamedBy } from './entry-type';
+import { sessionCents } from './edit.model';
 import { FolderStore } from './folder-store';
 import { Category, groupByMonth, TimelineItem } from './timeline.model';
 
@@ -40,7 +41,7 @@ export class Timeline {
     return groupByMonth(this.items().filter((i) => filter === 'all' || i.category === filter || (filter === 'billing' && i.category === 'opening')));
   });
 
-  // quick entry of a session
+  // quick entry of an activity
   protected readonly wordings = computed(() => {
     const list = this.store.wordings().map((w) => w.text ?? '').filter(Boolean);
     return list.length ? list : texts().folder.quick.defaultWordings;
@@ -60,16 +61,19 @@ export class Timeline {
     const typed = this.typedRate();
     return typed === undefined ? this.rateOf(this.type()) : typed;
   });
-  protected readonly amount = computed(() => fromCents(Math.round((toCents(this.rate() ?? 0) * this.minutesValue()) / 60)));
+  /** The field of the expenses: what is typed, shown with centimes once left. Forgotten in another folder like the rate. */
+  protected readonly expenseField = linkedSignal<number, number | string | null>({ source: this.folderId, computation: () => '0.00' });
+  protected readonly expense = computed(() => Math.max(0, fromCents(toCents(Number(this.expenseField()) || 0))));
+  protected readonly amount = computed(() => fromCents(sessionCents(this.minutesValue(), this.rate() ?? 0, [{ amount: this.expense() }])));
   protected readonly complete = computed(() => {
     const rate = this.rate();
-    return this.minutesValue() > 0 && rate !== null && rate >= 0;
+    return (this.minutesValue() > 0 || this.expense() > 0) && rate !== null && rate >= 0;
   });
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly saved = signal<string | null>(null);
 
-  /** Called by the "+ Consultation" button of the page. */
+  /** Called by the "+ Activité" button of the page. */
   focusQuickEntry(): void {
     const input = this.minutesInput()?.nativeElement;
     input?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -129,6 +133,7 @@ export class Timeline {
           description: this.description().trim() || undefined,
           minutes: this.minutesValue(),
           hourlyRate,
+          expenses: this.expense() > 0 ? [{ amount: this.expense() }] : undefined,
         },
       })
       .subscribe({
@@ -136,6 +141,7 @@ export class Timeline {
           await this.store.reload();
           this.saving.set(false);
           this.typedRate.set(undefined);
+          this.expenseField.set('0.00');
           this.saved.set(texts().folder.quick.added(honorary.description ?? texts().folder.timeline.session, honorary.date?.split('-').reverse().join('.') ?? ''));
         },
         error: (e: unknown) => {

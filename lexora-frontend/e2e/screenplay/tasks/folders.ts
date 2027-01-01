@@ -1,6 +1,6 @@
 import { Ensure, equals, includes, isPresent, matches, not } from '@serenity-js/assertions';
 import { d, Interaction, notes, Task } from '@serenity-js/core';
-import { Clear, Click, Enter, Navigate, Text } from '@serenity-js/web';
+import { Clear, Click, Enter, Key, Navigate, Press, Text } from '@serenity-js/web';
 import { AmountShownIn, typed } from '../questions/amounts';
 import type { Response } from 'playwright';
 import { CurrentPath, nativePageOf } from '../questions/browser';
@@ -42,6 +42,13 @@ export const SetTheHourlyRate = (rate: number) =>
   Task.where(`#actor sets the hourly rate to ${rate}`,
     Clear.theValueOf(QuickEntry.rate()),
     Enter.theValue(String(rate)).into(QuickEntry.rate()),
+  );
+
+/** Types the expenses in the quick entry, and leaves the field. */
+export const SetTheExpenses = (amount: string) =>
+  Task.where(`#actor sets the expenses to ${amount}`,
+    Enter.theValue(amount).into(QuickEntry.expense()),
+    Press.the(Key.Tab).in(QuickEntry.expense()),
   );
 
 export const RecordASession = {

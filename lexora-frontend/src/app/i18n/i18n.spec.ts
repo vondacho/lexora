@@ -14,11 +14,11 @@ describe('interface language', () => {
   });
 
   it('follows the plural rule of each language (zero is singular in French, plural in English)', () => {
-    expect(texts().folder.page.openSessions(0)).toBe('0 consultation ouverte');
-    expect(texts().folder.page.openSessions(2)).toBe('2 consultations ouvertes');
+    expect(texts().folder.page.openSessions(0)).toBe('0 activité ouverte');
+    expect(texts().folder.page.openSessions(2)).toBe('2 activités ouvertes');
     setLang('en');
-    expect(texts().folder.page.openSessions(0)).toBe('0 open sessions');
-    expect(texts().folder.page.openSessions(1)).toBe('1 open session');
+    expect(texts().folder.page.openSessions(0)).toBe('0 open activities');
+    expect(texts().folder.page.openSessions(1)).toBe('1 open activity');
   });
 
   it('elides "de" before a vowel in French only', () => {

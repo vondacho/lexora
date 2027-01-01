@@ -94,7 +94,7 @@ export const foldersEn: typeof foldersFr = {
     handledBy: 'Handled by',
     initials: 'initials',
     openedOn: 'Opened on',
-    firstSession: 'First session',
+    firstSession: 'First consultation',
     cameThrough: 'Came through',
     cameThroughHint: 'recommendation, website…',
     comment: 'Comment',
