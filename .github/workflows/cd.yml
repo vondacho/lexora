@@ -1,0 +1,150 @@
+# Deploys Lexora to the cluster (docs/kubernetes.md, "Deploying from GitHub"):
+#   by itself  after each successful CI run of a push to main, when the repository variable LEXORA_DEPLOY_MODE is
+#              continuous (else such a run is skipped: nothing deploys by itself)
+#   by hand    Run workflow: the last commit of main whose CI passed, or a given commit of main
+# The database is backed up first, and nothing is deployed when that fails: migrations only go forward.
+# Both go through the environment jcloud: its secrets, and its required reviewer if one is set.
+#
+# The repository is public, and so are these logs: never print the application's logs, its settings or the overlay.
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "commit of main to deploy; empty: the last one whose CI passed"
+        required: false
+        type: string
+        default: ""
+      backup:
+        description: "back up the database first"
+        type: boolean
+        default: true
+
+# one deployment at a time, never cancelled once started
+concurrency:
+  group: cd
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read # the last successful CI run
+
+jobs:
+  deploy:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       vars.LEXORA_DEPLOY_MODE == 'continuous' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    environment: jcloud
+    timeout-minutes: 30
+    env:
+      IMAGE: ghcr.io/vondacho/lexora
+      NAMESPACE: lexora
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: The commit to deploy, with its manifests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          IN_COMMIT: ${{ inputs.commit }}
+        run: |
+          wanted=${RUN_SHA:-$IN_COMMIT}
+          if [[ -z $wanted ]]; then
+            wanted=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push \
+              --status success --limit 1 --json headSha --jq '.[0].headSha')
+          fi
+          [[ $wanted =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::not a commit: $wanted"; exit 1; }
+          sha=$(git rev-parse --verify --quiet "$wanted^{commit}") || { echo "::error::unknown commit: $wanted"; exit 1; }
+          git merge-base --is-ancestor "$sha" origin/main || { echo "::error::$sha is not on main"; exit 1; }
+          docker manifest inspect "$IMAGE:$sha" > /dev/null || { echo "::error::CI pushed no image for $sha"; exit 1; }
+          git checkout --quiet "$sha"
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+          git log -1 --format='Deploying %h %s'
+
+      - name: The cluster's access and the instance's overlay
+        env:
+          KUBECONFIG_CONTENT: ${{ secrets.LEXORA_KUBECONFIG }}
+          OVERLAY: ${{ secrets.LEXORA_KUSTOMIZATION }}
+        run: |
+          [[ -n $KUBECONFIG_CONTENT ]] || { echo "::error::the environment jcloud has no secret LEXORA_KUBECONFIG"; exit 1; }
+          [[ -n $OVERLAY ]] || { echo "::error::the environment jcloud has no secret LEXORA_KUSTOMIZATION"; exit 1; }
+          # kubectl names the server in its errors
+          sed -nE 's#^ *server: *"?(https?://)?([^/:"]+).*#::add-mask::\2#p' <<< "$KUBECONFIG_CONTENT"
+          umask 077
+          printf '%s\n' "$KUBECONFIG_CONTENT" > "$RUNNER_TEMP/kubeconfig"
+          echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+          # where it is on a workstation: it refers to ../../deploy/k8s/postgresql
+          mkdir -p .env/deploy
+          printf '%s\n' "$OVERLAY" | sed -E "s/^( *newTag:).*/\1 $SHA/" > .env/deploy/kustomization.yaml
+          kubectl kustomize .env/deploy > "$RUNNER_TEMP/lexora.yaml"
+          grep -qE "image: $IMAGE:$SHA\$" "$RUNNER_TEMP/lexora.yaml" || { echo "::error::the overlay sets no newTag for $IMAGE"; exit 1; }
+
+      - name: Not older than what runs
+        id: order
+        run: |
+          running=$(kubectl -n "$NAMESPACE" get deployment lexora -o jsonpath='{.spec.template.spec.containers[0].image}')
+          running=${running##*:}
+          echo "RUNNING=$running" >> "$GITHUB_ENV"
+          echo "Running: $running"
+          go=true
+          # by hand, going back is a choice; by itself (an old CI run started again), never
+          if [[ $GITHUB_EVENT_NAME == workflow_run ]]; then
+            git rev-parse --verify --quiet "$running^{commit}" > /dev/null || { echo "::error::the running image is not a commit of main: deploy by hand"; exit 1; }
+            git merge-base --is-ancestor "$running" "$SHA" || { go=false; echo "::notice::a newer commit already runs: nothing to do"; }
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
+      - name: Back up the database
+        if: steps.order.outputs.go == 'true' && (github.event_name == 'workflow_run' || inputs.backup)
+        run: |
+          # with this commit's version of the backup
+          yq 'select(.kind == "CronJob")' "$RUNNER_TEMP/lexora.yaml" | kubectl apply -f -
+          job=backup-cd-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT
+          kubectl -n "$NAMESPACE" create job --from=cronjob/lexora-backup "$job"
+          for _ in $(seq 120); do
+            state=$(kubectl -n "$NAMESPACE" get job "$job" -o jsonpath='{range .status.conditions[?(@.status=="True")]}{.type} {end}')
+            case " $state " in
+              *" Complete "*) echo "Backup written"; exit 0 ;;
+              *" Failed "*) break ;;
+            esac
+            sleep 5
+          done
+          echo "::error::the backup $job failed or is not finished: nothing is deployed (kubectl -n $NAMESPACE logs job/$job)"
+          exit 1
+
+      - name: Deploy
+        if: steps.order.outputs.go == 'true'
+        run: |
+          kubectl apply -f "$RUNNER_TEMP/lexora.yaml"
+          # the same image again: the pod does not see changed settings by itself
+          [[ $RUNNING != "$SHA" ]] || kubectl -n "$NAMESPACE" rollout restart deployment/lexora
+          kubectl -n "$NAMESPACE" rollout status deployment/lexora --timeout=7m
+
+      - name: Summary
+        if: always() && env.KUBECONFIG != ''
+        run: |
+          {
+            echo "### Lexora: \`${RUNNING:-?}\` → \`$SHA\`"
+            echo '```'
+            kubectl -n "$NAMESPACE" get deployment,pods -l app.kubernetes.io/name=lexora 2>&1 || true
+            kubectl -n "$NAMESPACE" get jobs 2>&1 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Forget the access
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/kubeconfig" "$RUNNER_TEMP/lexora.yaml" .env

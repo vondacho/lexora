@@ -69,6 +69,8 @@ openapi-generator 7.26 (contract first), Scalar (API reference); tests with JUni
 
 See [deployment](docs/deployment.md) (Docker Compose, and how to choose) and [Kubernetes](docs/kubernetes.md).
 
+Merges to `main` can deploy themselves to Kubernetes: see [deploying from GitHub](docs/kubernetes.md#deploying-from-github).
+
 [Switch-over](docs/go-live.md) lists the steps of the day the office leaves the PHP application.
 
 ## Build and test

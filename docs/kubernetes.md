@@ -22,6 +22,7 @@ of `deploy/k8s/base/ingress.yaml` (`lexora.example.ch` on this page). The manife
 | `<overlay>/backup.yaml` | A dump every night at 02:30, kept 30 days on the volume `lexora-backups` |
 | `<overlay>/secret.example.yaml` | What the Secret `lexora-secrets` holds. It is created with kubectl, never committed |
 | `<overlay>/tools/backup-shell.yaml` | A pod next to the backups, to list, copy and restore them |
+| `ci-deployer.yaml` | The identity GitHub Actions deploys with (see [Deploying from GitHub](#deploying-from-github)) |
 | `mysql/mysql.yaml` | MySQL: StatefulSet, Service, and a NetworkPolicy that lets only Lexora and its backups in |
 | `postgresql/switch-over/` | For the switch-over day only: a temporary MySQL for the PHP data, and the import Job |
 
@@ -253,15 +254,67 @@ taken before it. Take one before an update that brings migrations (see "Backup n
 
 After a change of the settings alone: `kubectl apply -k deploy/k8s/<overlay> && kubectl -n lexora rollout restart deployment/lexora`.
 
+## Deploying from GitHub
+
+`.github/workflows/cd.yml` does the update above for the PostgreSQL overlay, without a workstation. It backs up the
+database, applies the manifests and the image of the same commit, and waits for the application to be ready. If the
+backup fails, nothing is deployed.
+
+- **By itself:** after each successful CI run of a push to `main`, when the repository variable `LEXORA_DEPLOY_MODE` is `continuous`. Otherwise nothing deploys by itself. It never replaces a commit by an older one.
+- **By hand:** Actions → CD → Run workflow, with a commit of `main`, or none for the last one whose CI passed. Going back is the same with an earlier commit, unless a migration came in between (see "Update").
+
+| Mode | `LEXORA_DEPLOY_MODE` | Required reviewer on `jcloud` |
+|---|---|---|
+| By hand only | `manual` (or not set) | no |
+| Every merge, after one tap on Approve | `continuous` | yes |
+| Every merge | `continuous` | no |
+
+Each deployment interrupts the service until the new pod is ready. When a deployment fails after the backup, the application may be down: look at its
+logs from a workstation. The repository is public and so are the logs of its workflows, so they show no application log.
+
+Once:
+
+1. **The deployer**, admin of the namespace `lexora` only: `kubectl apply -f deploy/k8s/ci-deployer.yaml`, with the cluster's own kubeconfig.
+2. **Its kubeconfig**, in a temporary file, without showing the token. If the cluster's kubeconfig has a
+   certificate authority, add it with `--certificate-authority=<ca.crt> --embed-certs` to `set-cluster`:
+
+   ```bash
+   K=$(mktemp)
+   KUBECONFIG=$K kubectl config set-cluster lexora --server="$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')"
+   KUBECONFIG=$K kubectl config set-credentials lexora-deployer \
+     --token="$(kubectl -n lexora get secret lexora-deployer-token -o jsonpath='{.data.token}' | base64 -d)"
+   KUBECONFIG=$K kubectl config set-context lexora-deployer --cluster=lexora --user=lexora-deployer --namespace=lexora
+   KUBECONFIG=$K kubectl config use-context lexora-deployer
+   KUBECONFIG=$K kubectl auth can-i create deployments -n lexora   # yes
+   KUBECONFIG=$K kubectl auth can-i get nodes                      # no
+   ```
+
+3. **The environment** `jcloud` (Settings → Environments), limited to the branch `main`, with a required reviewer if wanted, and its secrets:
+
+   ```bash
+   gh secret set LEXORA_KUBECONFIG --env jcloud < "$K" && rm "$K"
+   gh secret set LEXORA_KUSTOMIZATION --env jcloud < .env/deploy/kustomization.yaml
+   ```
+
+   The second is the overlay of the instance (host name, database address), kept out of the repository. It lies in `.env/deploy/`, and refers to `../../deploy/k8s/postgresql`. Set the secret again after each change of it.
+4. **The mode:** `gh variable set LEXORA_DEPLOY_MODE --body continuous` (or `manual`).
+
+The workflow sets `newTag` itself, so the one in `.env/deploy/kustomization.yaml` grows old: before applying that file
+from a workstation, set it to the running version (see "Operate"), or the application goes back to an older one.
+Changes of `base/namespace.yaml` and of `ci-deployer.yaml` are applied by hand: the deployer may not make them.
+
+If the token leaks: `kubectl -n lexora delete secret lexora-deployer-token`, then steps 1 to 3 again.
+
 ## Backups
 
 Every night at 02:30, `lexora-backup` writes a dump to the volume `lexora-backups` and deletes those older than 30 days.
 Neither dump stops the application.
 
-- **PostgreSQL:** `lexora-YYYY-MM-DD-HHMM.dump`, in `pg_dump`'s custom format. It doesn't replace the cluster's own PostgreSQL backups, if any. It holds Lexora alone, ready to restore.
+- **PostgreSQL:** `lexora-YYYY-MM-DD-HHMM.dump`, in `pg_dump`'s custom format. It doesn't replace the cluster's own PostgreSQL backups, if any. It holds Lexora alone, ready to restore. `pg_dump` refuses a server newer than itself: after an upgrade of the cluster's PostgreSQL, raise the image in `backup.yaml` and `tools/backup-shell.yaml`.
 - **MySQL:** `lexora-YYYY-MM-DD-HHMM.sql.gz`, from `mysqldump --single-transaction`.
 
 - **Backup now:** `kubectl -n lexora create job --from=cronjob/lexora-backup backup-$(date +%Y%m%d%H%M)`.
+- **Last success:** `kubectl -n lexora get cronjob lexora-backup -o jsonpath='{.status.lastSuccessfulTime}'`. Empty: no nightly backup has ever succeeded.
 - **Last runs:** `kubectl -n lexora get jobs`, and `kubectl -n lexora logs job/<name>`.
 - **Off-site:** a volume of the cluster does not survive the cluster. Copy the dumps elsewhere regularly:
 
