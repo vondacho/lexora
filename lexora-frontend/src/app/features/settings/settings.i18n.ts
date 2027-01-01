@@ -3,7 +3,7 @@ export const settingsFr = {
   readOnly: 'Lecture seule : vos droits ne permettent pas de modifier cette partie.',
   invoicing: {
     title: 'Facturation',
-    meetingRate: 'Tarif horaire des séances',
+    meetingRate: 'Tarif horaire des consultations',
     standardRate: 'Tarif horaire standard',
     perHour: 'CHF / h',
     invoiceDelay: 'Délai de paiement des factures',
@@ -30,8 +30,8 @@ export const settingsFr = {
     none: 'Aucun statut proposé.',
   },
   wordings: {
-    title: 'Libellés des séances',
-    help: 'Proposés à la saisie d’une séance.',
+    title: 'Libellés des consultations',
+    help: 'Proposés à la saisie d’une consultation.',
     add: 'Ajouter un libellé',
     placeholder: 'ex. Séance de médiation',
     remove: (text: string) => `Retirer « ${text} »`,

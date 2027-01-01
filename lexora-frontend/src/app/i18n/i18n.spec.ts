@@ -14,8 +14,8 @@ describe('interface language', () => {
   });
 
   it('follows the plural rule of each language (zero is singular in French, plural in English)', () => {
-    expect(texts().folder.page.openSessions(0)).toBe('0 séance ouverte');
-    expect(texts().folder.page.openSessions(2)).toBe('2 séances ouvertes');
+    expect(texts().folder.page.openSessions(0)).toBe('0 consultation ouverte');
+    expect(texts().folder.page.openSessions(2)).toBe('2 consultations ouvertes');
     setLang('en');
     expect(texts().folder.page.openSessions(0)).toBe('0 open sessions');
     expect(texts().folder.page.openSessions(1)).toBe('1 open session');

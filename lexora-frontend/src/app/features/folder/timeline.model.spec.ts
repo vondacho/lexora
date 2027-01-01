@@ -80,8 +80,8 @@ describe('groupByMonth', () => {
   it('sums the sessions and what was cashed in each month', () => {
     const months = groupByMonth(buildTimeline(favre(), today));
     expect(months.map((m) => m.label)).toEqual(['octobre 2026', 'septembre 2026', 'août 2026']);
-    expect(months[0].summary).toBe('1 séance · 1 h 00 · 200.00 d’honoraires · encaissé 500.00');
-    expect(months[1].summary).toBe('1 séance · 1 h 30 · 300.00 d’honoraires · encaissé 100.00');
+    expect(months[0].summary).toBe('1 consultation · 1 h 00 · 200.00 d’honoraires · encaissé 500.00');
+    expect(months[1].summary).toBe('1 consultation · 1 h 30 · 300.00 d’honoraires · encaissé 100.00');
     expect(months[2].summary).toBe('');
   });
 });

@@ -13,7 +13,7 @@ type Filter = 'all' | Category;
 /** The hourly rate of the settings for sessions or for other services, or one typed by hand. */
 type Tariff = 'meeting' | 'standard' | 'free';
 
-const tariffFor = (wording: string): Tariff => (/séance|session/i.test(wording) ? 'meeting' : 'standard');
+const tariffFor = (wording: string): Tariff => (/consultation|séance|session/i.test(wording) ? 'meeting' : 'standard');
 
 const FILTERS: Filter[] = ['all', 'session', 'billing', 'cash'];
 
@@ -77,7 +77,7 @@ export class Timeline {
   protected readonly error = signal<string | null>(null);
   protected readonly saved = signal<string | null>(null);
 
-  /** Called by the "+ Séance" button of the page. */
+  /** Called by the "+ Consultation" button of the page. */
   focusQuickEntry(): void {
     const input = this.minutesInput()?.nativeElement;
     input?.scrollIntoView({ block: 'center', behavior: 'smooth' });
