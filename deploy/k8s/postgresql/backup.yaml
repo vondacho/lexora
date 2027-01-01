@@ -38,9 +38,9 @@ spec:
               type: RuntimeDefault
           containers:
             - name: pg-dump
-              # pg_dump must be at least as recent as the server: keep the major version of the cluster's PostgreSQL
+              # pg_dump must be at least as recent as the server: the cluster runs PostgreSQL 18
               # The Debian image: the alpine one has no openssl command, which encrypts the dumps.
-              image: postgres:17
+              image: postgres:18
               command:
                 - /bin/bash
                 - -ec
