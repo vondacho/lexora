@@ -33,7 +33,7 @@ export const settingsFr = {
     title: 'Libellés des consultations',
     help: 'Proposés à la saisie d’une consultation.',
     add: 'Ajouter un libellé',
-    placeholder: 'ex. Consultation de médiation',
+    placeholder: 'ex. Consultation',
     remove: (text: string) => `Retirer « ${text} »`,
     none: 'Aucun libellé proposé.',
   },

@@ -263,7 +263,7 @@ export const folderFr = {
     amount: 'Montant',
     adding: 'Ajout…',
     add: 'Ajouter la consultation',
-    defaultWordings: ['Consultation de médiation', 'Entretien téléphonique', 'Correspondance'],
+    defaultWordings: ['Consultation', 'Entretien', 'Correspondance'],
     added: (what: string, date: string) => `${what} du ${date} ajoutée.`,
     failed: 'La consultation n’a pas pu être enregistrée.',
     empty: 'Rien à afficher pour ce filtre.',

@@ -44,8 +44,9 @@ export class Timeline {
 
   // quick entry of a session
   protected readonly wordings = computed(() => {
-    const list = this.store.wordings().map((w) => w.text ?? '').filter(Boolean);
-    return list.length ? list : texts().folder.quick.defaultWordings;
+    // the usual ones first, then the office's own
+    const own = this.store.wordings().map((w) => w.text ?? '').filter(Boolean);
+    return [...new Set([...texts().folder.quick.defaultWordings, ...own])];
   });
   protected readonly settings = this.store.settings;
   protected date = todayIso();
