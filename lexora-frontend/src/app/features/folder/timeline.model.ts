@@ -1,3 +1,4 @@
+import { TYPE_LETTERS, typeNamedBy } from './entry-type';
 import { Advance, AdvanceRequest, Customer, CustomerShare, Folder, Honorary, Invoice, InvoicePayment } from '../../api/generated';
 import { formatChf, formatDate } from '../../shared/format';
 import { formatMinutes, fromCents, toCents } from '../../shared/money';
@@ -112,7 +113,7 @@ export function buildTimeline(data: FolderData, today: string): TimelineItem[] {
       ref: { kind: 'honorary', id: h.id },
       date: h.date ?? '',
       category: 'session',
-      letter: 'S',
+      letter: TYPE_LETTERS[typeNamedBy(h.description ?? '') ?? 'other'],
       title: h.description || t.session,
       sub: [
         h.minutes ? `${h.minutes} min · ${formatChf(h.hourlyRate)}/h` : '',
@@ -238,7 +239,7 @@ function paymentItem(p: InvoicePayment, inv: Invoice, names: Map<number, Custome
     ref: { kind: 'payment', id: p.id ?? 0, invoiceId: inv.id },
     date: p.date ?? '',
     category: 'cash',
-    letter: '€',
+    letter: 'A',
     title: t.payment(customerName(names.get(p.customerId ?? -1))),
     sub: meansText(p) + ' · ' + invoiceRef(inv.id),
     amount: p.amount ?? 0,

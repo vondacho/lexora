@@ -50,6 +50,14 @@ describe('buildTimeline', () => {
     expect(items.find((i) => i.key === 'h1')!.status).toBe('facturée');
   });
 
+  it('marks each event with a letter', () => {
+    const letter = (key: string) => items.find((i) => i.key === key)!.letter;
+    expect(letter('h1')).toBe('C');
+    expect(letter('f9')).toBe('F');
+    expect(letter('p1')).toBe('P');
+    expect(items.filter((i) => i.ref.kind === 'payment' || i.ref.kind === 'advance').map((i) => i.letter)).toEqual(['A', 'A', 'A']);
+  });
+
   it('shows the shares of the documents and their state', () => {
     const invoice = items.find((i) => i.key === 'f9')!;
     expect(invoice.title).toBe('Facture F-9');
@@ -80,8 +88,8 @@ describe('groupByMonth', () => {
   it('sums the sessions and what was cashed in each month', () => {
     const months = groupByMonth(buildTimeline(favre(), today));
     expect(months.map((m) => m.label)).toEqual(['octobre 2026', 'septembre 2026', 'août 2026']);
-    expect(months[0].summary).toBe('1 séance · 1 h 00 · 200.00 d’honoraires · encaissé 500.00');
-    expect(months[1].summary).toBe('1 séance · 1 h 30 · 300.00 d’honoraires · encaissé 100.00');
+    expect(months[0].summary).toBe('1 activité · 1 h 00 · 200.00 d’honoraires · encaissé 500.00');
+    expect(months[1].summary).toBe('1 activité · 1 h 30 · 300.00 d’honoraires · encaissé 100.00');
     expect(months[2].summary).toBe('');
   });
 });

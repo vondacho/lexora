@@ -33,6 +33,8 @@ class SettingsController implements SettingsApi {
     @PreAuthorize(Permissions.INVOICING_PARAMETERS)
     public InvoicingSettingsDto changeInvoicingSettings(InvoicingSettingsDto in) {
         return toDto(settings.changeInvoicingSettings(new InvoicingSettings(Json.money(in.getMeetingHourlyRate()),
+                in.getInterviewHourlyRate() == null ? null : Json.money(in.getInterviewHourlyRate()),
+                in.getCorrespondenceHourlyRate() == null ? null : Json.money(in.getCorrespondenceHourlyRate()),
                 Json.money(in.getStandardHourlyRate()), Json.intOrZero(in.getInvoiceDelayDays()),
                 Json.intOrZero(in.getRequestDelayDays()), in.getVatNumber(), Json.rate(in.getVatRatePercent()))));
     }
@@ -53,6 +55,8 @@ class SettingsController implements SettingsApi {
     private InvoicingSettingsDto toDto(InvoicingSettings s) {
         return new InvoicingSettingsDto(Json.amount(s.meetingHourlyRate()), Json.amount(s.standardHourlyRate()),
                 Json.percent(s.vatRate()))
+                .interviewHourlyRate(Json.amount(s.interviewHourlyRate()))
+                .correspondenceHourlyRate(Json.amount(s.correspondenceHourlyRate()))
                 .invoiceDelayDays(s.invoiceDelayDays()).requestDelayDays(s.requestDelayDays()).vatNumber(s.vatNumber())
                 .qrBillAvailable(documents.qrBill().isConfigured());
     }

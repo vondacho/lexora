@@ -63,7 +63,7 @@ There are **no foreign keys** in the database (the legacy tables were MyISAM); t
 | `invo_tickets` | `TicketEntity` | `Ticket` | `tick_number` "Comptant" = cash. `tick_invo_id` / `tick_req_id` (added by v2): document the slip was issued for. ~4'270 legacy slips have no folder nor customer; they are almost all unused and left as is. |
 | `invo_models` | `DocumentModelEntity` | `DocumentModel` | `mode_type`: 1 invoice, 2 request, 3 recall. |
 | `invo_wordings` | `WordingEntity` | `Wording` | |
-| `invo_defaults` | `InvoicingDefaultsEntity` | `InvoicingSettings` | Single row. |
+| `invo_defaults` | `InvoicingDefaultsEntity` | `InvoicingSettings` | Single row. Hourly rates: `defa_tariff_meeting` consultations, `defa_tariff_interview`, `defa_tariff_correspondence`, `defa_tariff_other` the rest and the last two while they are null. |
 | `book_defaults` | `BookingDefaultsEntity` | `BookingSettings` | Single row. `defa_income_tax_rate` is the net VAT rate ("taux de la dette fiscale nette"), despite its name. |
 | `book_payments` | `OutgoingPaymentEntity` | `OutgoingPayment` | `pay_kind`: 1 bank, 2 expense, 3 permanent (standing order). `pay_folder_id` null = office books. |
 | `book_orders` | `StandingOrderEntity` | `StandingOrder` | |

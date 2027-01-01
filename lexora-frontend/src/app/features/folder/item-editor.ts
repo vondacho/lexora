@@ -8,6 +8,7 @@ import { ChfPipe } from '../../shared/format';
 import { fromCents, todayIso, toCents } from '../../shared/money';
 import { problemMessage } from '../../shared/problem';
 import { firstSharePercent, invoiceTotals, sessionCents } from './edit.model';
+import { ENTRY_TYPES, EntryType, rateOf, typeNamedBy } from './entry-type';
 import { FolderStore } from './folder-store';
 import { distribute, toShares } from './shares';
 import { customerName, FolderData, invoiceRef, requestRef, TimelineItem } from './timeline.model';
@@ -45,8 +46,16 @@ interface ExpenseLine {
               </div>
             </div>
             <div class="field">
+              <label for="ed-type">{{ tx().folder.quick.type }}</label>
+              <select id="ed-type" name="type" class="input" [ngModel]="type()" (ngModelChange)="onType($event)">
+                @for (t of types; track t) {
+                  <option [value]="t">{{ tx().folder.entryTypes[t] }} · {{ rateOf(t) | chf }}/h</option>
+                }
+              </select>
+            </div>
+            <div class="field">
               <label for="ed-wording">{{ tx().folder.edit.wording }}</label>
-              <input id="ed-wording" name="wording" class="input" maxlength="1024" list="ed-wordings" [(ngModel)]="wording" />
+              <input id="ed-wording" name="wording" class="input" maxlength="1024" list="ed-wordings" [ngModel]="wording" (ngModelChange)="onWording($event)" />
               <datalist id="ed-wordings">
                 @for (w of store.wordings(); track w.id) {
                   <option [value]="w.text"></option>
@@ -232,6 +241,8 @@ export class ItemEditor {
 
   // session
   protected wording = '';
+  protected readonly types = ENTRY_TYPES;
+  protected readonly type = signal<EntryType>('other');
   protected readonly minutes = signal(0);
   protected readonly rate = signal(0);
   protected readonly expenses = signal<ExpenseLine[]>([]);
@@ -307,6 +318,7 @@ export class ItemEditor {
     if (h) {
       this.date = h.date ?? '';
       this.wording = h.description ?? '';
+      this.type.set(typeNamedBy(this.wording) ?? 'other');
       this.minutes.set(h.minutes ?? 0);
       this.rate.set(h.hourlyRate ?? 0);
       this.expenses.set((h.expenses ?? []).map((e) => ({ description: e.description ?? '', amount: e.amount ?? 0 })));
@@ -327,6 +339,27 @@ export class ItemEditor {
     if (req) {
       this.amount.set(req.amount ?? 0);
       this.meetingDate = req.meetingDate ?? '';
+    }
+  }
+
+  protected rateOf(type: EntryType): number {
+    return rateOf(type, this.store.settings());
+  }
+
+  protected onType(type: EntryType): void {
+    this.type.set(type);
+    this.rate.set(this.rateOf(type));
+  }
+
+  /** A wording that names another type brings its rate, unless the entry has a rate of its own. */
+  protected onWording(text: string): void {
+    this.wording = text;
+    const named = typeNamedBy(text);
+    if (named && named !== this.type()) {
+      if (this.rate() === this.rateOf(this.type())) {
+        this.rate.set(this.rateOf(named));
+      }
+      this.type.set(named);
     }
   }
 

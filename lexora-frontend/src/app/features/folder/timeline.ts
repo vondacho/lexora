@@ -1,19 +1,16 @@
-import { Component, computed, ElementRef, inject, input, linkedSignal, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HonorariesService } from '../../api/generated';
 import { ChfPipe, SwissDatePipe } from '../../shared/format';
 import { fromCents, toCents, todayIso } from '../../shared/money';
 import { problemMessage } from '../../shared/problem';
 import { texts } from '../../i18n/i18n';
+import { ENTRY_TYPES, EntryType, rateOf, typeNamedBy } from './entry-type';
+import { sessionCents } from './edit.model';
 import { FolderStore } from './folder-store';
 import { Category, groupByMonth, TimelineItem } from './timeline.model';
 
 type Filter = 'all' | Category;
-
-/** The hourly rate of the settings for sessions or for other services, or one typed by hand. */
-type Tariff = 'meeting' | 'standard' | 'free';
-
-const tariffFor = (wording: string): Tariff => (/séance|session/i.test(wording) ? 'meeting' : 'standard');
 
 const FILTERS: Filter[] = ['all', 'session', 'billing', 'cash'];
 
@@ -44,7 +41,7 @@ export class Timeline {
     return groupByMonth(this.items().filter((i) => filter === 'all' || i.category === filter || (filter === 'billing' && i.category === 'opening')));
   });
 
-  // quick entry of a session
+  // quick entry of an activity
   protected readonly wordings = computed(() => {
     const list = this.store.wordings().map((w) => w.text ?? '').filter(Boolean);
     return list.length ? list : texts().folder.quick.defaultWordings;
@@ -52,32 +49,31 @@ export class Timeline {
   protected readonly settings = this.store.settings;
   protected date = todayIso();
   protected minutes = 60;
-  protected readonly description = signal(texts().folder.quick.defaultWordings[0]);
-  /** Follows the wording, unless a rate was typed: that one stays until another is chosen or another folder is shown. */
-  protected readonly tariff = linkedSignal<number, Tariff>({
-    source: this.folderId,
-    computation: () => tariffFor(untracked(this.description)),
-  });
-  /** The rate typed by hand; null when the field was emptied. */
-  private readonly freeRate = signal<number | null>(null);
+  protected readonly types = ENTRY_TYPES;
+  protected readonly type = signal<EntryType>('consultation');
+  /** The type was chosen in the list: a wording that names none does not change it. */
+  private typeChosen = false;
+  protected readonly description = signal(texts().folder.entryTypes.consultation);
+  /** The rate typed for this entry (null: the field was emptied); undefined: the one of the type. Forgotten in another folder. */
+  private readonly typedRate = linkedSignal<number, number | null | undefined>({ source: this.folderId, computation: () => undefined });
   protected readonly minutesValue = signal(60);
   protected readonly rate = computed(() => {
-    switch (this.tariff()) {
-      case 'meeting': return this.settings().meetingHourlyRate;
-      case 'standard': return this.settings().standardHourlyRate;
-      case 'free': return this.freeRate();
-    }
+    const typed = this.typedRate();
+    return typed === undefined ? this.rateOf(this.type()) : typed;
   });
-  protected readonly amount = computed(() => fromCents(Math.round((toCents(this.rate() ?? 0) * this.minutesValue()) / 60)));
+  /** The field of the expenses: what is typed, shown with centimes once left. Forgotten in another folder like the rate. */
+  protected readonly expenseField = linkedSignal<number, number | string | null>({ source: this.folderId, computation: () => '0.00' });
+  protected readonly expense = computed(() => Math.max(0, fromCents(toCents(Number(this.expenseField()) || 0))));
+  protected readonly amount = computed(() => fromCents(sessionCents(this.minutesValue(), this.rate() ?? 0, [{ amount: this.expense() }])));
   protected readonly complete = computed(() => {
     const rate = this.rate();
-    return this.minutesValue() > 0 && rate !== null && rate >= 0;
+    return (this.minutesValue() > 0 || this.expense() > 0) && rate !== null && rate >= 0;
   });
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly saved = signal<string | null>(null);
 
-  /** Called by the "+ Séance" button of the page. */
+  /** Called by the "+ Activité" button of the page. */
   focusQuickEntry(): void {
     const input = this.minutesInput()?.nativeElement;
     input?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -85,22 +81,35 @@ export class Timeline {
     input?.select();
   }
 
+  protected rateOf(type: EntryType): number {
+    return rateOf(type, this.settings());
+  }
+
   protected onDescription(text: string): void {
     this.description.set(text);
-    if (this.tariff() !== 'free') {
-      this.tariff.set(tariffFor(text));
+    const named = typeNamedBy(text);
+    if (named) {
+      this.typeChosen = false;
+      this.type.set(named);
+    } else if (!this.typeChosen) {
+      this.type.set('other');
     }
   }
 
-  protected onTariff(tariff: Tariff): void {
-    // a free rate starts from the one shown
-    this.freeRate.set(this.rate());
-    this.tariff.set(tariff);
+  /** The type chosen gives its rate, and its name as wording unless another was written. */
+  protected onType(type: EntryType): void {
+    const names = texts().folder.entryTypes;
+    const wording = this.description().trim();
+    if (!wording || Object.values(names).includes(wording)) {
+      this.description.set(type === 'other' ? '' : names[type]);
+    }
+    this.typeChosen = true;
+    this.type.set(type);
+    this.typedRate.set(undefined);
   }
 
   protected onRate(value: number | null): void {
-    this.freeRate.set(value);
-    this.tariff.set('free');
+    this.typedRate.set(value);
   }
 
   protected onMinutes(value: number | null): void {
@@ -124,12 +133,15 @@ export class Timeline {
           description: this.description().trim() || undefined,
           minutes: this.minutesValue(),
           hourlyRate,
+          expenses: this.expense() > 0 ? [{ amount: this.expense() }] : undefined,
         },
       })
       .subscribe({
         next: async (honorary) => {
           await this.store.reload();
           this.saving.set(false);
+          this.typedRate.set(undefined);
+          this.expenseField.set('0.00');
           this.saved.set(texts().folder.quick.added(honorary.description ?? texts().folder.timeline.session, honorary.date?.split('-').reverse().join('.') ?? ''));
         },
         error: (e: unknown) => {

@@ -24,14 +24,18 @@ class SettingsRepositoryAdapter implements SettingsRepository {
     @Override
     public InvoicingSettings invoicing() {
         InvoicingDefaultsEntity e = invoicing.findFirstByOrderByIdAsc().orElseGet(InvoicingDefaultsEntity::new);
-        return new InvoicingSettings(money(e.tariffMeeting), money(e.tariffOther), e.invoiceDelay, e.requestDelay,
-                e.vatNumber, rate(e.vatRate));
+        return new InvoicingSettings(money(e.tariffMeeting),
+                e.tariffInterview == null ? null : money(e.tariffInterview),
+                e.tariffCorrespondence == null ? null : money(e.tariffCorrespondence),
+                money(e.tariffOther), e.invoiceDelay, e.requestDelay, e.vatNumber, rate(e.vatRate));
     }
 
     @Override
     public void save(InvoicingSettings settings) {
         InvoicingDefaultsEntity e = invoicing.findFirstByOrderByIdAsc().orElseGet(InvoicingDefaultsEntity::new);
         e.tariffMeeting = toFloat(settings.meetingHourlyRate());
+        e.tariffInterview = toFloat(settings.interviewHourlyRate());
+        e.tariffCorrespondence = toFloat(settings.correspondenceHourlyRate());
         e.tariffOther = toFloat(settings.standardHourlyRate());
         e.invoiceDelay = settings.invoiceDelayDays();
         e.requestDelay = settings.requestDelayDays();
