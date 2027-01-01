@@ -36,7 +36,7 @@ export const foldersFr = {
     handledBy: 'Géré par',
     initials: 'initiales',
     openedOn: 'Ouvert le',
-    firstSession: '1re séance',
+    firstSession: '1re consultation',
     cameThrough: 'Venu par',
     cameThroughHint: 'recommandation, site internet…',
     comment: 'Commentaire',

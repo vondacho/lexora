@@ -29,14 +29,6 @@
           }
         </datalist>
       </div>
-      <div class="field tariff">
-        <label for="q-tariff">{{ tx().folder.quick.tariff }}</label>
-        <select id="q-tariff" name="tariff" class="input" [ngModel]="tariff()" (ngModelChange)="onTariff($event)">
-          <option value="meeting">{{ tx().folder.quick.meeting }} · {{ settings().meetingHourlyRate | chf }}/h</option>
-          <option value="standard">{{ tx().folder.quick.standard }} · {{ settings().standardHourlyRate | chf }}/h</option>
-          <option value="free">{{ tx().folder.quick.free }}</option>
-        </select>
-      </div>
       <div class="field rate">
         <label for="q-rate">{{ tx().folder.quick.rate }}</label>
         <input id="q-rate" name="rate" type="number" min="0" step="5" class="input" required [ngModel]="rate()" (ngModelChange)="onRate($event)" />

@@ -1,4 +1,4 @@
-import { Component, computed, ElementRef, inject, input, linkedSignal, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HonorariesService } from '../../api/generated';
 import { ChfPipe, SwissDatePipe } from '../../shared/format';
@@ -10,10 +10,8 @@ import { Category, groupByMonth, TimelineItem } from './timeline.model';
 
 type Filter = 'all' | Category;
 
-/** The hourly rate of the settings for sessions or for other services, or one typed by hand. */
-type Tariff = 'meeting' | 'standard' | 'free';
-
-const tariffFor = (wording: string): Tariff => (/séance|session/i.test(wording) ? 'meeting' : 'standard');
+/** Wordings charged at the meeting rate of the settings (« séance » in the PHP application's); others at the standard one. */
+const MEETING = /consultation|séance|session/i;
 
 const FILTERS: Filter[] = ['all', 'session', 'billing', 'cash'];
 
@@ -53,20 +51,15 @@ export class Timeline {
   protected date = todayIso();
   protected minutes = 60;
   protected readonly description = signal(texts().folder.quick.defaultWordings[0]);
-  /** Follows the wording, unless a rate was typed: that one stays until another is chosen or another folder is shown. */
-  protected readonly tariff = linkedSignal<number, Tariff>({
-    source: this.folderId,
-    computation: () => tariffFor(untracked(this.description)),
-  });
-  /** The rate typed by hand; null when the field was emptied. */
-  private readonly freeRate = signal<number | null>(null);
+  private readonly defaultRate = computed(() =>
+    MEETING.test(this.description()) ? this.settings().meetingHourlyRate : this.settings().standardHourlyRate,
+  );
+  /** The rate typed for this entry (null: the field was emptied); undefined: the default one. Forgotten in another folder. */
+  private readonly typedRate = linkedSignal<number, number | null | undefined>({ source: this.folderId, computation: () => undefined });
   protected readonly minutesValue = signal(60);
   protected readonly rate = computed(() => {
-    switch (this.tariff()) {
-      case 'meeting': return this.settings().meetingHourlyRate;
-      case 'standard': return this.settings().standardHourlyRate;
-      case 'free': return this.freeRate();
-    }
+    const typed = this.typedRate();
+    return typed === undefined ? this.defaultRate() : typed;
   });
   protected readonly amount = computed(() => fromCents(Math.round((toCents(this.rate() ?? 0) * this.minutesValue()) / 60)));
   protected readonly complete = computed(() => {
@@ -77,7 +70,7 @@ export class Timeline {
   protected readonly error = signal<string | null>(null);
   protected readonly saved = signal<string | null>(null);
 
-  /** Called by the "+ Séance" button of the page. */
+  /** Called by the "+ Consultation" button of the page. */
   focusQuickEntry(): void {
     const input = this.minutesInput()?.nativeElement;
     input?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -87,20 +80,10 @@ export class Timeline {
 
   protected onDescription(text: string): void {
     this.description.set(text);
-    if (this.tariff() !== 'free') {
-      this.tariff.set(tariffFor(text));
-    }
-  }
-
-  protected onTariff(tariff: Tariff): void {
-    // a free rate starts from the one shown
-    this.freeRate.set(this.rate());
-    this.tariff.set(tariff);
   }
 
   protected onRate(value: number | null): void {
-    this.freeRate.set(value);
-    this.tariff.set('free');
+    this.typedRate.set(value);
   }
 
   protected onMinutes(value: number | null): void {
@@ -130,6 +113,7 @@ export class Timeline {
         next: async (honorary) => {
           await this.store.reload();
           this.saving.set(false);
+          this.typedRate.set(undefined);
           this.saved.set(texts().folder.quick.added(honorary.description ?? texts().folder.timeline.session, honorary.date?.split('-').reverse().join('.') ?? ''));
         },
         error: (e: unknown) => {

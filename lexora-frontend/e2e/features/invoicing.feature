@@ -5,7 +5,7 @@ Feature: From a new folder to the paid invoice
   Scenario: A folder from opening to the paid invoice
     Given Dana is logged in
     When Dana opens a new folder "E2E Martin" for Anne Martin
-    And Dana records a session of 90 minutes as "Séance de médiation"
+    And Dana records a session of 90 minutes as "Consultation de médiation"
     Then the folder has the session's amount to invoice
     When Dana issues the invoice
     Then the folder has "0.00" to invoice
