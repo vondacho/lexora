@@ -7,6 +7,7 @@ import {
   AdvanceRequestsService,
   AdvancesService,
   DocumentModel,
+  DocumentPreview,
   DocumentsService,
   DocumentType,
   HonorariesService,
@@ -22,6 +23,7 @@ import { blobProblemMessage, problemMessage } from '../../shared/problem';
 import { latestRecall } from '../../shared/recalls';
 import { texts } from '../../i18n/i18n';
 import { loadable, Loadable } from '../home/home.model';
+import { DocumentPreviewDialog, PreviewChoice } from './document-preview';
 import { FolderStore } from './folder-store';
 import { customerName, FolderData, invoiceRef, meansText, requestRef, TimelineItem } from './timeline.model';
 
@@ -47,12 +49,13 @@ interface Printable {
   type: DocumentType;
   fileName: string;
   print: (input: PrintInput) => Observable<Blob>;
+  preview: (input: PrintInput) => Observable<DocumentPreview>;
 }
 
 /** Facts and actions of the event selected in the timeline. */
 @Component({
   selector: 'lx-item-detail',
-  imports: [FormsModule],
+  imports: [FormsModule, DocumentPreviewDialog],
   template: `
     <section class="card detail" aria-labelledby="detail-title">
       <div class="composer-head">
@@ -100,9 +103,18 @@ interface Printable {
                 @if (!qrAvailable()) {
                   <p class="note muted">{{ tx().folder.detail.qrUnavailable }}</p>
                 }
-                <button type="button" class="btn btn-primary" [disabled]="printing()" (click)="print(p)">
-                  {{ printing() ? tx().folder.detail.preparingPdf : tx().folder.detail.openPdf }}
-                </button>
+                <div class="actions">
+                  <button type="button" class="btn" [disabled]="printing()" (click)="openPreview(p)">{{ tx().folder.preview.open }}</button>
+                  <button type="button" class="btn btn-primary" [disabled]="printing()" (click)="print(p)">
+                    {{ printing() ? tx().folder.detail.preparingPdf : tx().folder.detail.openPdf }}
+                  </button>
+                </div>
+                @if (preview(); as content) {
+                  <!-- loaded on demand, with its text editor -->
+                  @defer {
+                    <lx-document-preview [preview]="content" [qrWanted]="qrBill()" [qrAvailable]="qrAvailable()" [busy]="printing()" [error]="previewError()" (generate)="generate(p, $event)" (closed)="preview.set(null)" />
+                  }
+                }
               }
             }
           }
@@ -162,6 +174,9 @@ export class ItemDetail {
   protected readonly error = signal<string | null>(null);
   protected readonly tx = texts;
   protected mergeAddresses = false;
+  /** The document shown in the preview, while it is open. */
+  protected readonly preview = signal<DocumentPreview | null>(null);
+  protected readonly previewError = signal<string | null>(null);
   protected readonly qrBill = signal(true);
   /** False once the server says that it has no account for the QR-bills. */
   protected readonly qrAvailable = computed(() => this.store.settings().qrBillAvailable !== false);
@@ -283,11 +298,11 @@ export class ItemDetail {
     switch (ref.kind) {
       case 'invoice':
         return this.auth.hasGrant('invoicing:invoice_display')
-          ? { type: 'INVOICE', fileName: `${folder}_${invoiceRef(ref.id)}.pdf`, print: (printInput) => this.documents.printInvoice({ id: ref.id, printInput }, 'body', false, ACCEPT_PDF) }
+          ? { type: 'INVOICE', fileName: `${folder}_${invoiceRef(ref.id)}.pdf`, print: (printInput) => this.documents.printInvoice({ id: ref.id, printInput }, 'body', false, ACCEPT_PDF), preview: (printInput) => this.documents.previewInvoice({ id: ref.id, printInput }) }
           : null;
       case 'request':
         return this.auth.hasGrant('invoicing:request_display')
-          ? { type: 'ADVANCE_REQUEST', fileName: `${folder}_${requestRef(ref.id)}.pdf`, print: (printInput) => this.documents.printAdvanceRequest({ id: ref.id, printInput }, 'body', false, ACCEPT_PDF) }
+          ? { type: 'ADVANCE_REQUEST', fileName: `${folder}_${requestRef(ref.id)}.pdf`, print: (printInput) => this.documents.printAdvanceRequest({ id: ref.id, printInput }, 'body', false, ACCEPT_PDF), preview: (printInput) => this.documents.previewAdvanceRequest({ id: ref.id, printInput }) }
           : null;
       case 'invoice-recall':
         return this.auth.hasGrant('invoicing:invoice_display')
@@ -295,6 +310,7 @@ export class ItemDetail {
               type: 'RECALL',
               fileName: `${folder}_${invoiceRef(ref.invoiceId)}_${texts().folder.detail.recallSuffix}.pdf`,
               print: (printInput) => this.documents.printInvoiceRecall({ id: ref.invoiceId, recallId: ref.id, printInput }, 'body', false, ACCEPT_PDF),
+              preview: (printInput) => this.documents.previewInvoiceRecall({ id: ref.invoiceId, recallId: ref.id, printInput }),
             }
           : null;
       case 'request-recall':
@@ -303,6 +319,7 @@ export class ItemDetail {
               type: 'RECALL',
               fileName: `${folder}_${requestRef(ref.requestId)}_${texts().folder.detail.recallSuffix}.pdf`,
               print: (printInput) => this.documents.printAdvanceRequestRecall({ id: ref.requestId, recallId: ref.id, printInput }, 'body', false, ACCEPT_PDF),
+              preview: (printInput) => this.documents.previewAdvanceRequestRecall({ id: ref.requestId, recallId: ref.id, printInput }),
             }
           : null;
       default:
@@ -449,17 +466,49 @@ export class ItemDetail {
   }
 
   protected async print(printable: Printable): Promise<void> {
+    this.error.set(await this.openDocument(printable, { content: undefined, qrBill: this.qrBill() }));
+  }
+
+  protected async openPreview(printable: Printable): Promise<void> {
     const modelId = this.modelId();
     if (modelId === null) {
       return;
     }
     this.printing.set(true);
     this.error.set(null);
+    this.previewError.set(null);
     try {
-      const pdf = await firstValueFrom(printable.print({ modelId, mergeAddresses: this.mergeAddresses, qrBill: this.qrBill() }));
-      openPdf(pdf, printable.fileName);
+      this.preview.set(await firstValueFrom(printable.preview({ modelId, mergeAddresses: this.mergeAddresses })));
     } catch (e: unknown) {
-      this.error.set(await blobProblemMessage(e, texts().common.pdfFailed));
+      this.error.set(problemMessage(e, texts().folder.preview.failed));
+    } finally {
+      this.printing.set(false);
+    }
+  }
+
+  /** Confirmed in the preview, which stays open with its text when the PDF fails. */
+  protected async generate(printable: Printable, choice: PreviewChoice): Promise<void> {
+    this.previewError.set(null);
+    const failure = await this.openDocument(printable, choice);
+    this.previewError.set(failure);
+    if (failure === null) {
+      this.preview.set(null);
+    }
+  }
+
+  /** Opens the PDF; returns what went wrong, or null. */
+  private async openDocument(printable: Printable, choice: PreviewChoice): Promise<string | null> {
+    const modelId = this.modelId();
+    if (modelId === null) {
+      return null;
+    }
+    this.printing.set(true);
+    this.error.set(null);
+    try {
+      openPdf(await firstValueFrom(printable.print({ modelId, mergeAddresses: this.mergeAddresses, ...choice })), printable.fileName);
+      return null;
+    } catch (e: unknown) {
+      return await blobProblemMessage(e, texts().common.pdfFailed);
     } finally {
       this.printing.set(false);
     }

@@ -128,6 +128,68 @@ class DocumentApiTest {
     }
 
     @Test
+    void the_preview_tells_what_the_pdf_contains_and_registers_nothing() throws Exception {
+        long invoiceId = invoice();
+        long modelId = model("Facture", "INVOICE", "Madame,\\n\\nVotre part : frs. $amount_1\\nMerci <beaucoup>.",
+                "layout_invoice.php", "layout_invoice_detail.php");
+
+        String preview = body(call(post("/api/invoices/" + invoiceId + "/document/preview"), """
+                {"modelId": %d, "qrBill": false}""".formatted(modelId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value(
+                        "<p>Madame,</p><p>Votre part : frs. 161.55<br>Merci &lt;beaucoup&gt;.</p>"))
+                .andExpect(jsonPath("$.title").value("Facture"))
+                .andExpect(jsonPath("$.pages", org.hamcrest.Matchers.contains("LETTER", "INVOICE_STATEMENT")))
+                .andExpect(jsonPath("$.copies", hasSize(2)))
+                .andExpect(jsonPath("$.copies[0].addresses[0][2]").value("Rue des Alpes 12"))
+                .andExpect(jsonPath("$.copies[1].addresses[0][2]").value("Chemin du Lac 3"))
+                // offered even when the print declined it: the preview is where one decides
+                .andExpect(jsonPath("$.copies[*].qrBillAmount", everyItem(org.hamcrest.Matchers.is(161.55))))
+                .andExpect(jsonPath("$.statement.lines[0].description").value("Séance de médiation"))
+                .andExpect(jsonPath("$.statement.total").value(323.10))
+                .andExpect(jsonPath("$.statement.balances[*].due", everyItem(org.hamcrest.Matchers.is(161.55)))));
+        call(get("/api/folders/" + folderId + "/tickets"), null).andExpect(jsonPath("$", hasSize(0)));
+
+        // the text of the preview, edited, goes to the PDF; an empty line stays one
+        String edited = "<p>Chère Madame,</p><p>&nbsp;</p><p>Votre part : frs. 161.55</p>";
+        assertThat(JsonPath.<String>read(preview, "$.content")).isNotEqualTo(edited);
+        String text = text(call(post("/api/invoices/" + invoiceId + "/document"), """
+                {"modelId": %d, "qrBill": false, "content": "%s"}""".formatted(modelId, edited))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(text).contains("Chère Madame,", "Votre part : frs. 161.55", "323.10").doesNotContain("Récépissé");
+    }
+
+    @Test
+    void previews_requests_and_reminders_without_statement() throws Exception {
+        long invoiceId = invoice();
+        call(post("/api/invoices/" + invoiceId + "/recalls"), """
+                {"date": "2026-04-10"}""").andExpect(status().isCreated());
+        long recallId = id(body(call(get("/api/invoices/" + invoiceId), null)), "$.recalls[0].id");
+        long requestId = id(body(call(post("/api/folders/" + folderId + "/advance-requests"), """
+                {"date": "2026-05-01", "amount": 600, "delayDays": 10,
+                 "shares": [{"customerId": %d, "amount": 300}, {"customerId": %d, "amount": 300}]}"""
+                .formatted(anne, paul))), "$.id");
+        call(post("/api/advance-requests/" + requestId + "/recalls"), """
+                {"date": "2026-06-10"}""").andExpect(status().isCreated());
+        long requestRecallId = id(body(call(get("/api/advance-requests/" + requestId), null)), "$.recalls[0].id");
+        long recallModel = model("Rappel", "RECALL", "Reste dû : $amount_1", "layout_recall.php");
+        long requestModel = model("Provision", "ADVANCE_REQUEST", "Provision : $amount_1", "layout_request.php");
+
+        previewed("/api/invoices/" + invoiceId + "/recalls/" + recallId, recallModel, "<p>Reste dû : 161.55</p>");
+        previewed("/api/advance-requests/" + requestId, requestModel, "<p>Provision : 300.00</p>");
+        previewed("/api/advance-requests/" + requestId + "/recalls/" + requestRecallId, recallModel, "<p>Reste dû : 300.00</p>");
+    }
+
+    private void previewed(String document, long modelId, String text) throws Exception {
+        call(post(document + "/document/preview"), """
+                {"modelId": %d, "mergeAddresses": true}""".formatted(modelId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value(text))
+                .andExpect(jsonPath("$.copies", hasSize(1)))
+                .andExpect(jsonPath("$.statement").doesNotExist());
+    }
+
+    @Test
     void the_statement_is_numbered_with_the_letterhead_on_its_first_page_and_the_footer_on_its_last() throws Exception {
         for (int i = 1; i <= 120; i++) {
             call(post("/api/folders/" + folderId + "/honoraries"), """

@@ -3,10 +3,10 @@ import { containAtLeastOneItemThat, Ensure, equals, includes, isPresent, matches
 import { type Actor, actorInTheSpotlight, notes } from '@serenity-js/core';
 import { Attribute, Click, Navigate, Text } from '@serenity-js/web';
 import { arrangeARequestPaidWithASlip, LogInToTheApi } from '../screenplay/tasks/api';
-import { CorrectTheInvoice, IssueTheInvoice, OpenANewFolder, OpenTheItem, PrintTheSelectedDocument, RecordACashPayment, RecordASession, ReopenTheDocument, SetTheExpenses, SetTheHourlyRate, SettleTheDocument } from '../screenplay/tasks/folders';
+import { CorrectTheInvoice, IssueTheInvoice, OpenANewFolder, OpenTheItem, PreviewTheSelectedDocument, PrintThePreviewWith, PrintTheSelectedDocument, RecordACashPayment, RecordASession, ReopenTheDocument, SetTheExpenses, SetTheHourlyRate, SettleTheDocument } from '../screenplay/tasks/folders';
 import type { OfficeNotes } from '../screenplay/tasks/notes';
 import { CurrentPath } from '../screenplay/questions/browser';
-import { FolderScreen, ItemDetail, TicketsPanel } from '../screenplay/ui/folder';
+import { DocumentPreview, FolderScreen, ItemDetail, TicketsPanel } from '../screenplay/ui/folder';
 import { PaidDocuments } from '../screenplay/ui/paid';
 import { DEMO } from '../support/actors';
 
@@ -42,6 +42,18 @@ Then('the clients owe the invoiced amount', () =>
 
 Then('the clients owe {string}', (amount: string) =>
   actorInTheSpotlight().attemptsTo(Ensure.eventually(Text.of(FolderScreen.figure('Dû par les clients')), includes(amount))),
+);
+
+When('{actor} previews the invoice', (actor: Actor) => actor.attemptsTo(PreviewTheSelectedDocument()));
+
+Then('the preview shows {string} in the honoraries', (amount: string) =>
+  actorInTheSpotlight().attemptsTo(Ensure.eventually(Text.of(DocumentPreview.statement()), includes(amount))),
+);
+
+When('{actor} prints it with the letter {string}', (actor: Actor, letter: string) => actor.attemptsTo(PrintThePreviewWith(letter)));
+
+Then('the PDF was asked with the letter {string}', (letter: string) =>
+  actorInTheSpotlight().attemptsTo(Ensure.that(remember().get('pdf').content, includes(letter))),
 );
 
 When('{actor} prints the invoice', (actor: Actor) => actor.attemptsTo(PrintTheSelectedDocument()));

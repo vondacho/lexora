@@ -23,6 +23,12 @@ export const QuickEntry = {
   saved: () => PageElement.located(By.css('.quick ~ .saved')).describedAs('the confirmation of the session'),
 };
 
+export const DocumentPreview = {
+  letter: () => PageElement.located(By.css('lx-document-preview [role=textbox]')).describedAs('the letter of the preview'),
+  statement: () => PageElement.located(By.css('lx-document-preview table')).describedAs('the honoraries of the preview'),
+  generate: () => PageElement.located(By.role('button', { name: 'Générer le PDF' })).describedAs('the « Générer le PDF » button'),
+};
+
 export const InvoiceComposer = {
   issue: () => PageElement.located(By.role('button', { name: /^Émettre la facture de/ })).describedAs('the « Émettre la facture » button'),
 };
