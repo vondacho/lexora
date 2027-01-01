@@ -37,6 +37,11 @@ public final class TemplateText {
         return text != null && HTML_TAG.matcher(text).find();
     }
 
+    /** A filled plain text (already escaped) as HTML: one paragraph per block, line breaks kept. */
+    public static String paragraphs(String escaped) {
+        return "<p>" + escaped.replace("\r\n", "\n").strip().replace("\n\n", "</p><p>").replace("\n", "<br>") + "</p>";
+    }
+
     public static String escape(String text) {
         if (text == null) {
             return "";

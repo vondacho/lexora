@@ -9,5 +9,5 @@ export interface OfficeNotes {
   recoveryCode: string;
   sessionToken: string;
   apiToken: string;
-  pdf: { status: number; contentType: string; start: string };
+  pdf: { content: string; status: number; contentType: string; start: string };
 }

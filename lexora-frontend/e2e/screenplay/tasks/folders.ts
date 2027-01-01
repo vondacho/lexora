@@ -5,7 +5,7 @@ import { AmountShownIn, typed } from '../questions/amounts';
 import type { Response } from 'playwright';
 import { CurrentPath, nativePageOf } from '../questions/browser';
 import { FoldersScreen } from '../ui/folders';
-import { FolderScreen, InvoiceComposer, ItemDetail, ItemEditor, PaymentComposer, QuickEntry } from '../ui/folder';
+import { DocumentPreview, FolderScreen, InvoiceComposer, ItemDetail, ItemEditor, PaymentComposer, QuickEntry } from '../ui/folder';
 import { Shell } from '../ui/shell';
 import type { OfficeNotes } from './notes';
 
@@ -75,22 +75,35 @@ export const IssueTheInvoice = () =>
   );
 
 /** Opens the PDF of the selected document; the server's answer is noted, the new tab closes by itself. */
-export const PrintTheSelectedDocument = () => {
+export const PrintTheSelectedDocument = (button = ItemDetail.button('Ouvrir le PDF')) => {
   let answer: Promise<Response> | undefined;
   return Task.where('#actor opens the PDF of the selected document',
     Interaction.where('#actor waits for the document', async (actor) => {
       answer = (await nativePageOf(actor)).waitForResponse((r) => /\/document$/.test(r.url()));
     }),
-    Click.on(ItemDetail.button('Ouvrir le PDF')),
+    Click.on(button),
     Interaction.where('#actor notes what the server answered', async (actor) => {
       const response = await answer!;
       const body = await response.body();
       await notes<OfficeNotes>()
-        .set('pdf', { status: response.status(), contentType: response.headers()['content-type'] ?? '', start: body.subarray(0, 5).toString() })
+        .set('pdf', { content: (response.request().postDataJSON() as { content?: string }).content ?? '', status: response.status(), contentType: response.headers()['content-type'] ?? '', start: body.subarray(0, 5).toString() })
         .performAs(actor);
     }),
   );
 };
+
+export const PreviewTheSelectedDocument = () =>
+  Task.where('#actor previews the selected document',
+    Click.on(ItemDetail.button('Prévisualiser')),
+    Ensure.eventually(DocumentPreview.letter(), isPresent()),
+  );
+
+/** Replaces the letter in the preview, then confirms. */
+export const PrintThePreviewWith = (letter: string) =>
+  Task.where(`#actor prints the preview with the letter "${letter}"`,
+    Enter.theValue(letter).into(DocumentPreview.letter()),
+    PrintTheSelectedDocument(DocumentPreview.generate()),
+  );
 
 export const RecordACashPayment = {
   of: (amount: string) => ({

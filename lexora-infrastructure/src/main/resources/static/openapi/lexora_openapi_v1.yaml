@@ -767,6 +767,19 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Pdf' }
         default: { $ref: '#/components/responses/Problem' }
+  /api/invoices/{id}/document/preview:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [Documents]
+      operationId: previewInvoice
+      summary: Preview an invoice
+      description: What the print would contain. Nothing is stored and no payment slip registered. Grant `invoicing:invoice_display`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PrintInput' } } }
+      responses:
+        '200': { description: Content of the document, content: { application/json: { schema: { $ref: '#/components/schemas/DocumentPreview' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /api/invoices/{id}/recalls/{recallId}/document:
     parameters:
       - { $ref: '#/components/parameters/Id' }
@@ -782,6 +795,21 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Pdf' }
         default: { $ref: '#/components/responses/Problem' }
+  /api/invoices/{id}/recalls/{recallId}/document/preview:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: recallId, in: path, required: true, schema: { type: integer, format: int64 } }
+    post:
+      tags: [Documents]
+      operationId: previewInvoiceRecall
+      summary: Preview a reminder of an invoice
+      description: What the print would contain. Nothing is stored and no payment slip registered. Grant `invoicing:invoice_display`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PrintInput' } } }
+      responses:
+        '200': { description: Content of the document, content: { application/json: { schema: { $ref: '#/components/schemas/DocumentPreview' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /api/advance-requests/{id}/document:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
@@ -794,6 +822,19 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/PrintInput' } } }
       responses:
         '200': { $ref: '#/components/responses/Pdf' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/advance-requests/{id}/document/preview:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [Documents]
+      operationId: previewAdvanceRequest
+      summary: Preview an advance request
+      description: What the print would contain. Nothing is stored and no payment slip registered. Grant `invoicing:request_display`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PrintInput' } } }
+      responses:
+        '200': { description: Content of the document, content: { application/json: { schema: { $ref: '#/components/schemas/DocumentPreview' } } } }
         default: { $ref: '#/components/responses/Problem' }
   /api/advance-requests/{id}/recalls/{recallId}/document:
     parameters:
@@ -809,6 +850,21 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/PrintInput' } } }
       responses:
         '200': { $ref: '#/components/responses/Pdf' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/advance-requests/{id}/recalls/{recallId}/document/preview:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: recallId, in: path, required: true, schema: { type: integer, format: int64 } }
+    post:
+      tags: [Documents]
+      operationId: previewAdvanceRequestRecall
+      summary: Preview a reminder of an advance request
+      description: What the print would contain. Nothing is stored and no payment slip registered. Grant `invoicing:request_display`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PrintInput' } } }
+      responses:
+        '200': { description: Content of the document, content: { application/json: { schema: { $ref: '#/components/schemas/DocumentPreview' } } } }
         default: { $ref: '#/components/responses/Problem' }
 
   # ----- templates -------------------------------------------------------------------------------------------------
@@ -1997,6 +2053,78 @@ components:
         attachments: { type: integer, minimum: 0, maximum: 9, default: 0, description: 'Attachments mentioned on the first page (0: none)' }
         mergeAddresses: { type: boolean, default: false, description: One letter to all customers instead of one copy each }
         qrBill: { type: boolean, default: true, description: 'QR-bill on its own page at the end of each copy that has something to pay' }
+
+    DocumentPreview:
+      type: object
+      required: [title, content, pages, copies]
+      properties:
+        title: { type: string, description: Title of the letter }
+        content: { type: string, description: 'Letter text as HTML, placeholders filled; the same for every copy' }
+        reference: { type: string }
+        vatNumber: { type: string }
+        city: { type: string }
+        date: { type: string, format: date }
+        signature: { type: string }
+        pages:
+          type: array
+          description: Sections of each copy, in order
+          items: { $ref: '#/components/schemas/DocumentSection' }
+        copies: { type: array, items: { $ref: '#/components/schemas/DocumentCopy' } }
+        statement: { $ref: '#/components/schemas/DocumentStatement' }
+    DocumentSection:
+      type: string
+      enum: [LETTER, INVOICE_STATEMENT]
+    DocumentCopy:
+      type: object
+      required: [addresses]
+      properties:
+        addresses:
+          type: array
+          description: "Address lines, the copy's recipient first"
+          items: { type: array, items: { type: string } }
+        qrBillAmount: { type: number, description: Amount of the QR-bill; absent when there is none to print }
+        qrBillDebtor: { type: string }
+    DocumentStatement:
+      type: object
+      required: [lines, balances, honorariesSum, taxRatePercent, tax, total]
+      properties:
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/DocumentStatementLine' }
+        honorariesSum: { type: number }
+        discount: { type: number, description: Absent without discount }
+        taxRatePercent: { type: number }
+        tax: { type: number }
+        total: { type: number, description: Before the advances }
+        balances:
+          type: array
+          items: { $ref: '#/components/schemas/DocumentBalance' }
+        delayDays: { type: integer }
+    DocumentStatementLine:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        description: { type: string }
+        minutes: { type: integer }
+        hourlyRate: { type: number }
+        expenses: { type: number }
+        amount: { type: number }
+    DocumentBalance:
+      type: object
+      required: [advances, advancesSum, due]
+      properties:
+        customerName: { type: string, description: Absent for a single client }
+        toBear: { type: number, description: His part before the advances }
+        advances:
+          type: array
+          items: { $ref: '#/components/schemas/DocumentAdvance' }
+        advancesSum: { type: number }
+        due: { type: number }
+    DocumentAdvance:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        amount: { type: number }
 
     # ----- bank statements ------------------------------------------------------------------------------------------
     BankStatementInput:

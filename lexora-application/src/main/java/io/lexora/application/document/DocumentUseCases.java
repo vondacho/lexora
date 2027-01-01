@@ -113,6 +113,29 @@ public class DocumentUseCases {
         return print(requestSource(request, findRecall(request.recalls(), recallId)), options, issuer);
     }
 
+    // ----- previews: what would be printed; nothing is registered, and the QR-bills are there even if declined ------
+
+    public PrintJob previewInvoice(InvoiceId id, PrintOptions options, Username issuer) {
+        Invoice invoice = loadInvoice(id);
+        return preview(invoiceSource(invoice, null), options, issuer);
+    }
+
+    public PrintJob previewInvoiceRecall(InvoiceId id, RecallId recallId, PrintOptions options, Username issuer) {
+        Invoice invoice = loadInvoice(id);
+        return preview(invoiceSource(invoice, findRecall(invoice.recalls(), recallId)), options, issuer);
+    }
+
+    public PrintJob previewAdvanceRequest(AdvanceRequestId id, PrintOptions options, Username issuer) {
+        AdvanceRequest request = loadRequest(id);
+        return preview(requestSource(request, null), options, issuer);
+    }
+
+    public PrintJob previewAdvanceRequestRecall(AdvanceRequestId id, RecallId recallId, PrintOptions options,
+                                                     Username issuer) {
+        AdvanceRequest request = loadRequest(id);
+        return preview(requestSource(request, findRecall(request.recalls(), recallId)), options, issuer);
+    }
+
     // ----- what is printed -------------------------------------------------------------------------------------
 
     /** The facts of the document to print, whatever its kind. */
@@ -174,6 +197,25 @@ public class DocumentUseCases {
     }
 
     private PrintedDocument print(Source source, PrintOptions options, Username issuer) {
+        Prepared prepared = prepare(source, options, issuer);
+        for (Ticket slip : prepared.slips()) {
+            if (tickets.findByNumber(slip.number()).isEmpty()) {
+                tickets.save(slip);
+            }
+        }
+        return new PrintedDocument(prepared.job().fileName(), renderer.render(prepared.job()));
+    }
+
+    private PrintJob preview(Source source, PrintOptions options, Username issuer) {
+        return prepare(source, new PrintOptions(options.modelId(), options.content(), options.attachments(),
+                options.mergeAddresses(), true), issuer).job();
+    }
+
+    /** @param slips payment slips of the QR-bills, to register when the document is really printed */
+    private record Prepared(PrintJob job, List<Ticket> slips) {
+    }
+
+    private Prepared prepare(Source source, PrintOptions options, Username issuer) {
         DocumentModel model = Ids.require(models.findById(options.modelId()), "Document model", options.modelId().value());
         DocumentType type = model.details().type();
         if (type != DocumentType.UNDEFINED && type != source.expectedType()) {
@@ -192,7 +234,8 @@ public class DocumentUseCases {
                 placeholders(source, model, user, recipients, settings.invoicing().vatNumber()));
 
         List<PrintJob.PageKind> pages = pages(model, source.statement() != null);
-        List<PrintJob.Copy> copies = copies(source, recipients, options);
+        List<Ticket> slips = new ArrayList<>();
+        List<PrintJob.Copy> copies = copies(source, recipients, options, slips);
 
         String fileName = source.folderId().value() + "_" + source.filePrefix() + source.documentId() + "_"
                 + DateTimeFormatter.BASIC_ISO_DATE.format(source.printDate()) + "_"
@@ -202,7 +245,7 @@ public class DocumentUseCases {
                         : user.shortcut() + "/" + source.documentId(),
                 settings.invoicing().vatNumber(), source.printDate(), model.details().title(), content, html, pages,
                 source.statement(), Math.max(0, options.attachments()), copies);
-        return new PrintedDocument(fileName, renderer.render(job));
+        return new Prepared(job, slips);
     }
 
     // ----- recipients and copies -------------------------------------------------------------------------------
@@ -232,18 +275,19 @@ public class DocumentUseCases {
         return remaining ? source.remainingFor().apply(customer.id()) : source.share().apply(customer.id());
     }
 
-    private List<PrintJob.Copy> copies(Source source, List<Customer> recipients, PrintOptions options) {
+    private List<PrintJob.Copy> copies(Source source, List<Customer> recipients, PrintOptions options,
+                                       List<Ticket> slips) {
         if (options.mergeAddresses() && recipients.size() > 1) {
             List<String> merged = mergedAddress(recipients.get(0), recipients.get(1));
             return List.of(new PrintJob.Copy(List.of(merged),
-                    slip(source, options, recipients.get(0), merged.get(1), source.remainingTotal())));
+                    slip(source, options, recipients.get(0), merged.get(1), source.remainingTotal(), slips)));
         }
         List<PrintJob.Copy> copies = new ArrayList<>();
         for (int shift = 0; shift < recipients.size(); shift++) {
             List<Customer> rotated = rotate(recipients, shift);
             Customer recipient = rotated.get(0);
             copies.add(new PrintJob.Copy(rotated.stream().map(DocumentUseCases::address).toList(),
-                    slip(source, options, recipient, recipient.fullName(), dueBy(recipient, recipients, source, true))));
+                    slip(source, options, recipient, recipient.fullName(), dueBy(recipient, recipients, source, true), slips)));
         }
         return copies;
     }
@@ -282,16 +326,15 @@ public class DocumentUseCases {
 
     // ----- QR-bill ---------------------------------------------------------------------------------------------
 
-    private PrintJob.PaymentSlip slip(Source source, PrintOptions options, Customer debtor, String debtorName, Money due) {
+    private PrintJob.PaymentSlip slip(Source source, PrintOptions options, Customer debtor, String debtorName, Money due,
+                                      List<Ticket> slips) {
         PaymentReference.Style style = renderer.paymentReferenceStyle();
         if (!options.qrBill() || style == PaymentReference.Style.NONE || due == null || !due.isPositive()) {
             return null;
         }
         String reference = PaymentReference.create(style,
                 PaymentReference.payload(source.kind(), source.documentId(), debtor.id().value()));
-        if (tickets.findByNumber(reference).isEmpty()) {
-            tickets.save(Ticket.issue(reference, source.folderId(), debtor.id(), source.invoiceId(), source.requestId()));
-        }
+        slips.add(Ticket.issue(reference, source.folderId(), debtor.id(), source.invoiceId(), source.requestId()));
         PostalAddress a = debtor.details().address();
         return new PrintJob.PaymentSlip(debtorName, a == null ? null : a.street(), a == null ? null : a.zip(),
                 a == null ? null : a.city(), due, reference, source.paymentMessage());

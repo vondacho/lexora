@@ -1,0 +1,80 @@
+dialog {
+  width: min(900px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--ground);
+  color: var(--ink);
+}
+
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog::backdrop { background: rgb(23 32 51 / 45%); }
+
+header,
+footer {
+  flex: none;
+  padding: 14px 20px;
+  background: var(--surface);
+}
+
+header { border-bottom: 1px solid var(--border); }
+header h2, header p { margin: 0; }
+header p { font-size: 13px; }
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  border-top: 1px solid var(--border);
+}
+
+footer p { flex: 1 1 260px; margin: 0; font-size: 13px; }
+.warn-note { color: var(--warn-ink); }
+
+.sheets {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 16px 20px;
+  overflow-y: auto;
+}
+
+.sheet {
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.sheet h3 { margin: 0 0 12px; font-size: 14px; }
+.sheet h3 .muted { font-weight: 400; }
+
+.choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
+.chip { min-height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-size: 13px; cursor: pointer; }
+.chip.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+
+.address, .signature { margin: 0 0 14px 55%; }
+.refs { display: grid; grid-template-columns: 55% 1fr; }
+.small { font-size: 12px; }
+.letter-title { margin: 20px 0 10px; font-weight: 600; }
+.signature { margin-top: 24px; margin-bottom: 0; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { padding: 4px 0; border-bottom: 1px solid var(--ink); text-align: left; }
+td { padding: 4px 0; vertical-align: top; }
+.num { padding-left: 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sum td { padding-top: 12px; }
+.total td { font-weight: 600; }
+
+.check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.note { margin: 6px 0 0; font-size: 12px; }
+.choices .note { margin: 0; }
+ul { margin: 8px 0 0; padding-left: 20px; font-size: 13px; }

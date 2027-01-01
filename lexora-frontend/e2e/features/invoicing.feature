@@ -26,6 +26,17 @@ Feature: From a new folder to the paid invoice
     And Dana records a session of 90 minutes as "Correspondance"
     Then the folder has "270.00" to invoice
 
+  Scenario: The letter adapted in the preview
+    Given Dana is logged in
+    When Dana opens a new folder "E2E Apercu" for Paul Rochat
+    And Dana records a session of 60 minutes as "Consultation"
+    And Dana issues the invoice
+    And Dana previews the invoice
+    Then the preview shows "200.00" in the honoraries
+    When Dana prints it with the letter "Merci de votre confiance."
+    Then the server answered with a PDF
+    And the PDF was asked with the letter "Merci de votre confiance."
+
   Scenario: An activity with its expenses
     Given Dana is logged in
     When Dana opens a new folder "E2E Frais" for Paul Rochat

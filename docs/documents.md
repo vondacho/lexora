@@ -17,6 +17,11 @@ text for this print only (as the legacy print form allowed), `attachments` adds 
 The response is `application/pdf`, with the legacy file name (`{folder}_{f|fr|p|pr}{id}_{yyyymmdd}_{model}.pdf`) in
 `Content-Disposition`.
 
+**Preview**: the same address followed by `/preview`, with the same body and grant, answers as JSON what the PDF would
+contain: letter text with its placeholders filled, addresses of each copy, honoraries and totals, amount of each QR-bill
+(even when `qrBill` is false: the preview is where one decides). Nothing is stored and no slip is registered. The folder
+screen shows it on « Prévisualiser »; the letter edited there is sent as `content` of the print, and kept nowhere.
+
 Period statements ("relevés") are printed the same way, by `GET /api/reports/period-statement?from=&to=`
 (grant `booking:tax_summary`): incomes on the first page (number of payments, total received, VAT owed at the net
 tax rate, then the invoice payments and the advances with folder, slip reference, IBAN and cash flag), expenses of the
