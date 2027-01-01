@@ -1,0 +1,60 @@
+# The identity GitHub Actions deploys with (.github/workflows/cd.yml): admin of the namespace lexora, nothing outside it
+# but reading the namespace itself. Applied once, with the cluster's own kubeconfig:
+#   kubectl apply -f deploy/k8s/ci-deployer.yaml
+# Its token (the Secret lexora-deployer-token) goes into the kubeconfig of the GitHub secret LEXORA_KUBECONFIG
+# (docs/kubernetes.md, "Deploying from GitHub"). Revoke it: kubectl -n lexora delete secret lexora-deployer-token (a new
+# one comes with the next apply).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: lexora-deployer
+  namespace: lexora
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: lexora-deployer-token
+  namespace: lexora
+  annotations:
+    kubernetes.io/service-account.name: lexora-deployer
+type: kubernetes.io/service-account-token
+---
+# what the overlay holds and the backup Jobs: the built-in ClusterRole admin, in this namespace only
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: lexora-deployer-admin
+  namespace: lexora
+subjects:
+  - kind: ServiceAccount
+    name: lexora-deployer
+    namespace: lexora
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: admin
+---
+# the overlay holds the namespace: kubectl apply reads it, and has nothing to change
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lexora-deployer-namespace
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    resourceNames: [lexora]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: lexora-deployer-namespace
+subjects:
+  - kind: ServiceAccount
+    name: lexora-deployer
+    namespace: lexora
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: lexora-deployer-namespace
