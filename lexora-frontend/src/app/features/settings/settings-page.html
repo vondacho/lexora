@@ -19,6 +19,14 @@
               <div class="unit"><input id="meeting-rate" name="meetingHourlyRate" class="input" type="number" min="0" step="0.05" required [(ngModel)]="invoicing.meetingHourlyRate" /><span>{{ tx().settings.invoicing.perHour }}</span></div>
             </div>
             <div class="field">
+              <label for="interview-rate">{{ tx().settings.invoicing.interviewRate }}</label>
+              <div class="unit"><input id="interview-rate" name="interviewHourlyRate" class="input" type="number" min="0" step="0.05" required [(ngModel)]="invoicing.interviewHourlyRate" /><span>{{ tx().settings.invoicing.perHour }}</span></div>
+            </div>
+            <div class="field">
+              <label for="correspondence-rate">{{ tx().settings.invoicing.correspondenceRate }}</label>
+              <div class="unit"><input id="correspondence-rate" name="correspondenceHourlyRate" class="input" type="number" min="0" step="0.05" required [(ngModel)]="invoicing.correspondenceHourlyRate" /><span>{{ tx().settings.invoicing.perHour }}</span></div>
+            </div>
+            <div class="field">
               <label for="standard-rate">{{ tx().settings.invoicing.standardRate }}</label>
               <div class="unit"><input id="standard-rate" name="standardHourlyRate" class="input" type="number" min="0" step="0.05" required [(ngModel)]="invoicing.standardHourlyRate" /><span>{{ tx().settings.invoicing.perHour }}</span></div>
             </div>

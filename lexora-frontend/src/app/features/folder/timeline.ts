@@ -1,19 +1,15 @@
-import { Component, computed, ElementRef, inject, input, linkedSignal, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HonorariesService } from '../../api/generated';
 import { ChfPipe, SwissDatePipe } from '../../shared/format';
 import { fromCents, toCents, todayIso } from '../../shared/money';
 import { problemMessage } from '../../shared/problem';
 import { texts } from '../../i18n/i18n';
+import { ENTRY_TYPES, EntryType, rateOf, typeNamedBy } from './entry-type';
 import { FolderStore } from './folder-store';
 import { Category, groupByMonth, TimelineItem } from './timeline.model';
 
 type Filter = 'all' | Category;
-
-/** The hourly rate of the settings for sessions or for other services, or one typed by hand. */
-type Tariff = 'meeting' | 'standard' | 'free';
-
-const tariffFor = (wording: string): Tariff => (/consultation|séance|session/i.test(wording) ? 'meeting' : 'standard');
 
 const FILTERS: Filter[] = ['all', 'session', 'billing', 'cash'];
 
@@ -52,21 +48,17 @@ export class Timeline {
   protected readonly settings = this.store.settings;
   protected date = todayIso();
   protected minutes = 60;
-  protected readonly description = signal(texts().folder.quick.defaultWordings[0]);
-  /** Follows the wording, unless a rate was typed: that one stays until another is chosen or another folder is shown. */
-  protected readonly tariff = linkedSignal<number, Tariff>({
-    source: this.folderId,
-    computation: () => tariffFor(untracked(this.description)),
-  });
-  /** The rate typed by hand; null when the field was emptied. */
-  private readonly freeRate = signal<number | null>(null);
+  protected readonly types = ENTRY_TYPES;
+  protected readonly type = signal<EntryType>('consultation');
+  /** The type was chosen in the list: a wording that names none does not change it. */
+  private typeChosen = false;
+  protected readonly description = signal(texts().folder.entryTypes.consultation);
+  /** The rate typed for this entry (null: the field was emptied); undefined: the one of the type. Forgotten in another folder. */
+  private readonly typedRate = linkedSignal<number, number | null | undefined>({ source: this.folderId, computation: () => undefined });
   protected readonly minutesValue = signal(60);
   protected readonly rate = computed(() => {
-    switch (this.tariff()) {
-      case 'meeting': return this.settings().meetingHourlyRate;
-      case 'standard': return this.settings().standardHourlyRate;
-      case 'free': return this.freeRate();
-    }
+    const typed = this.typedRate();
+    return typed === undefined ? this.rateOf(this.type()) : typed;
   });
   protected readonly amount = computed(() => fromCents(Math.round((toCents(this.rate() ?? 0) * this.minutesValue()) / 60)));
   protected readonly complete = computed(() => {
@@ -85,22 +77,35 @@ export class Timeline {
     input?.select();
   }
 
+  protected rateOf(type: EntryType): number {
+    return rateOf(type, this.settings());
+  }
+
   protected onDescription(text: string): void {
     this.description.set(text);
-    if (this.tariff() !== 'free') {
-      this.tariff.set(tariffFor(text));
+    const named = typeNamedBy(text);
+    if (named) {
+      this.typeChosen = false;
+      this.type.set(named);
+    } else if (!this.typeChosen) {
+      this.type.set('other');
     }
   }
 
-  protected onTariff(tariff: Tariff): void {
-    // a free rate starts from the one shown
-    this.freeRate.set(this.rate());
-    this.tariff.set(tariff);
+  /** The type chosen gives its rate, and its name as wording unless another was written. */
+  protected onType(type: EntryType): void {
+    const names = texts().folder.entryTypes;
+    const wording = this.description().trim();
+    if (!wording || Object.values(names).includes(wording)) {
+      this.description.set(type === 'other' ? '' : names[type]);
+    }
+    this.typeChosen = true;
+    this.type.set(type);
+    this.typedRate.set(undefined);
   }
 
   protected onRate(value: number | null): void {
-    this.freeRate.set(value);
-    this.tariff.set('free');
+    this.typedRate.set(value);
   }
 
   protected onMinutes(value: number | null): void {
@@ -130,6 +135,7 @@ export class Timeline {
         next: async (honorary) => {
           await this.store.reload();
           this.saving.set(false);
+          this.typedRate.set(undefined);
           this.saved.set(texts().folder.quick.added(honorary.description ?? texts().folder.timeline.session, honorary.date?.split('-').reverse().join('.') ?? ''));
         },
         error: (e: unknown) => {

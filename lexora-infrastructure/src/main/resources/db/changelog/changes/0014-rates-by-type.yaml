@@ -1,0 +1,21 @@
+# Hourly rates of the interviews and of the correspondence, beside the one of the consultations (defa_tariff_meeting) and
+# the one of everything else (defa_tariff_other), which applies as long as these are null.
+databaseChangeLog:
+  - property:
+      name: rate.type
+      value: float
+      dbms: mysql,mariadb
+  - property:
+      name: rate.type
+      value: real
+      dbms: h2,postgresql
+
+  - changeSet:
+      id: 0014-rates-by-type
+      author: lexora
+      changes:
+        - addColumn:
+            tableName: invo_defaults
+            columns:
+              - column: { name: defa_tariff_interview, type: "${rate.type}" }
+              - column: { name: defa_tariff_correspondence, type: "${rate.type}" }

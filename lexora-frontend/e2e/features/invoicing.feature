@@ -25,3 +25,16 @@ Feature: From a new folder to the paid invoice
     And Dana sets the hourly rate to 180
     And Dana records a session of 90 minutes as "Correspondance"
     Then the folder has "270.00" to invoice
+
+  Scenario Outline: The rate follows the type of the entry: <wording>
+    Given Dana is logged in
+    When Dana opens a new folder "E2E Tarif" for Paul Rochat
+    And Dana records a session of 60 minutes as "<wording>"
+    Then the folder has "<amount>" to invoice
+
+    Examples:
+      | wording                 | amount |
+      | Consultation            | 200.00 |
+      | Entretien avec l'avocat | 150.00 |
+      | Correspondance          | 150.00 |
+      | Timbres                 | 150.00 |

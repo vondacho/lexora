@@ -20,22 +20,22 @@
         <label for="q-min">{{ tx().folder.quick.minutes }}</label>
         <input #minutesInput id="q-min" name="minutes" type="number" min="1" step="5" class="input" required [ngModel]="minutes" (ngModelChange)="onMinutes($event)" />
       </div>
+      <div class="field type">
+        <label for="q-type">{{ tx().folder.quick.type }}</label>
+        <select id="q-type" name="type" class="input" [ngModel]="type()" (ngModelChange)="onType($event)">
+          @for (t of types; track t) {
+            <option [value]="t">{{ tx().folder.entryTypes[t] }} · {{ rateOf(t) | chf }}/h</option>
+          }
+        </select>
+      </div>
       <div class="field wording">
         <label for="q-label">{{ tx().folder.quick.wording }}</label>
-        <input id="q-label" name="description" class="input" list="q-wordings" maxlength="1024" [ngModel]="description()" (ngModelChange)="onDescription($event)" />
+        <input #wordingInput id="q-label" name="description" class="input" list="q-wordings" maxlength="1024" [ngModel]="description()" (ngModelChange)="onDescription($event)" (focus)="wordingInput.select()" />
         <datalist id="q-wordings">
           @for (w of wordings(); track w) {
             <option [value]="w"></option>
           }
         </datalist>
-      </div>
-      <div class="field tariff">
-        <label for="q-tariff">{{ tx().folder.quick.tariff }}</label>
-        <select id="q-tariff" name="tariff" class="input" [ngModel]="tariff()" (ngModelChange)="onTariff($event)">
-          <option value="meeting">{{ tx().folder.quick.meeting }} · {{ settings().meetingHourlyRate | chf }}/h</option>
-          <option value="standard">{{ tx().folder.quick.standard }} · {{ settings().standardHourlyRate | chf }}/h</option>
-          <option value="free">{{ tx().folder.quick.free }}</option>
-        </select>
       </div>
       <div class="field rate">
         <label for="q-rate">{{ tx().folder.quick.rate }}</label>

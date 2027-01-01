@@ -25,6 +25,14 @@ public class InvoicingDefaultsEntity {
     @Column(name = "defa_tariff_other", nullable = false)
     Float tariffOther = 0f;
 
+    /** Null: {@link #tariffOther}. */
+    @Column(name = "defa_tariff_interview")
+    Float tariffInterview;
+
+    /** Null: {@link #tariffOther}. */
+    @Column(name = "defa_tariff_correspondence")
+    Float tariffCorrespondence;
+
     @JdbcTypeCode(SqlTypes.TINYINT)
     @Column(name = "defa_invo_delay", nullable = false)
     Integer invoiceDelay = 0;

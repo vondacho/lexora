@@ -2117,8 +2117,10 @@ components:
       type: object
       required: [meetingHourlyRate, standardHourlyRate, vatRatePercent]
       properties:
-        meetingHourlyRate: { type: number, minimum: 0 }
-        standardHourlyRate: { type: number, minimum: 0 }
+        meetingHourlyRate: { type: number, minimum: 0, description: Rate proposed for consultations }
+        interviewHourlyRate: { type: number, minimum: 0, description: Rate proposed for interviews; the standard one when absent }
+        correspondenceHourlyRate: { type: number, minimum: 0, description: Rate proposed for the correspondence; the standard one when absent }
+        standardHourlyRate: { type: number, minimum: 0, description: Rate proposed for other services }
         invoiceDelayDays: { type: integer, minimum: 0, maximum: 127, default: 0 }
         requestDelayDays: { type: integer, minimum: 0, maximum: 127, default: 0 }
         vatNumber: { type: string, maxLength: 10 }

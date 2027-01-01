@@ -50,7 +50,7 @@
 .quick .date { flex: 0 1 150px; }
 .quick .minutes { flex: 0 1 90px; }
 .quick .wording { flex: 1 1 200px; }
-.quick .tariff { flex: 0 1 170px; }
+.quick .type { flex: 0 1 210px; }
 .quick .rate { flex: 0 1 90px; }
 .quick .total { flex: 0 0 auto; min-height: 40px; justify-content: flex-end; }
 .quick .total .label { font-size: 12px; color: var(--muted); }
