@@ -6,6 +6,7 @@ describe('type of an entry', () => {
     expect(typeNamedBy('Séance de médiation')).toBe('consultation');
     expect(typeNamedBy('Entretien téléphonique')).toBe('interview');
     expect(typeNamedBy('correspondance avec l’avocat')).toBe('correspondence');
+    expect(typeNamedBy('Lettre à Me Blanc')).toBe('correspondence');
     expect(typeNamedBy('Timbres')).toBeNull();
     expect(typeNamedBy('')).toBeNull();
   });

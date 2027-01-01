@@ -8,13 +8,16 @@ export const ENTRY_TYPES: EntryType[] = ['consultation', 'interview', 'correspon
 const WORDS: [RegExp, EntryType][] = [
   [/consultation|séance|session/i, 'consultation'],
   [/entretien|interview/i, 'interview'],
-  [/correspond[ae]nce/i, 'correspondence'],
+  [/correspond[ae]nce|\blettre|\bletter/i, 'correspondence'],
 ];
 
 /** The type the wording names, or null. */
 export function typeNamedBy(wording: string): EntryType | null {
   return WORDS.find(([words]) => words.test(wording))?.[1] ?? null;
 }
+
+/** The badge of the timeline: Consultation, Entretien, Lettre, and H for the other honoraires. */
+export const TYPE_LETTERS: Record<EntryType, string> = { consultation: 'C', interview: 'E', correspondence: 'L', other: 'H' };
 
 /** The hourly rate of the settings for this type. */
 export function rateOf(type: EntryType, settings: InvoicingSettings): number {

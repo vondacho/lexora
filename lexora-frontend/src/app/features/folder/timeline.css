@@ -138,8 +138,7 @@
 }
 
 .dot[data-letter='P'] { background: var(--request-tint); color: var(--request); }
-.dot[data-letter='A'],
-.dot[data-letter='€'] { background: var(--ok-tint); color: var(--ok); }
+.dot[data-letter='A'] { background: var(--ok-tint); color: var(--ok); }
 .dot[data-letter='R'] { background: var(--warn-tint); color: var(--warn); }
 .dot[data-letter='O'] { background: var(--ground); color: var(--muted); }
 

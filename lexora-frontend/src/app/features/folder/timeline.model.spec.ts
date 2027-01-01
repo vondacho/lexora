@@ -50,6 +50,14 @@ describe('buildTimeline', () => {
     expect(items.find((i) => i.key === 'h1')!.status).toBe('facturée');
   });
 
+  it('marks each event with a letter', () => {
+    const letter = (key: string) => items.find((i) => i.key === key)!.letter;
+    expect(letter('h1')).toBe('C');
+    expect(letter('f9')).toBe('F');
+    expect(letter('p1')).toBe('P');
+    expect(items.filter((i) => i.ref.kind === 'payment' || i.ref.kind === 'advance').map((i) => i.letter)).toEqual(['A', 'A', 'A']);
+  });
+
   it('shows the shares of the documents and their state', () => {
     const invoice = items.find((i) => i.key === 'f9')!;
     expect(invoice.title).toBe('Facture F-9');
